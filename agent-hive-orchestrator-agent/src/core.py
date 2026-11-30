@@ -292,6 +292,16 @@ class HiveOrchestratorCore:
             "capabilities": list(profile.get("capabilities", [])),
         }
 
+    def _approvals_store(self) -> Dict[str, Dict[str, Any]]:
+        store = getattr(self, "_escrow_approvals", None)
+        if not isinstance(store, dict):        # pre-E11 snapshots restore
+            store = self._escrow_approvals = {}
+        return store
+
+    def _approval_for(self, escrow_id: str, kind: str) -> Dict[str, Any]:
+        token = self._approvals_store().get(escrow_id, {}).get(kind)
+        return {"approval_token": token} if token else {}
+
     async def _rail(self, name: str, req: Dict[str, Any],
                     job: Dict[str, Any]) -> Dict[str, Any]:
         """Route to a wired rail or its simulated stand-in; log to lineage."""
@@ -504,6 +514,11 @@ class HiveOrchestratorCore:
                          "hired": False, "reason": "escrow-open-failed"})
                     continue
                 eid = esc["data"]["escrow_id"]
+                approvals = esc["data"].get("approvals")       # escrow E11
+                if isinstance(approvals, dict):                # the hive is payer;
+                    self._approvals_store()[eid] = {           # kept out of lineage
+                        "release": approvals.get("release_token"),
+                        "refund": approvals.get("refund_token")}
                 await self._rail("escrow", {"action": "fund",
                                             "escrow_id": eid}, job)
                 budget["committed_minor"] += price + fee
@@ -595,6 +610,7 @@ class HiveOrchestratorCore:
             if accepted:
                 await self._rail("escrow", {
                     "action": "release", "escrow_id": contrib["escrow_id"],
+                    **self._approval_for(contrib["escrow_id"], "release"),
                     "delivery_proof": contrib["content_sha256"]}, job)
                 budget["spent_minor"] += self._hire_total(job,
                                                           contrib["escrow_id"])
@@ -605,6 +621,7 @@ class HiveOrchestratorCore:
                     "reason": "rejected by hive cross-review"}, job)
                 await self._rail("escrow", {
                     "action": "refund", "escrow_id": contrib["escrow_id"],
+                    **self._approval_for(contrib["escrow_id"], "refund"),
                     "reason": "hive review gate (H4)"}, job)
                 budget["refunded_minor"] += self._hire_total(
                     job, contrib["escrow_id"])
