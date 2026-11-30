@@ -1,5 +1,9 @@
 # agent-hive-orchestrator-agent
 
+[![Preflight passed · Viridis Security](https://mcp.viridis-security.com/security-preflight/badge/vsr_f3a944454891b5b218e429fe.svg)](https://mcp.viridis-security.com/security-preflight/verify/vsr_f3a944454891b5b218e429fe)
+
+> Preflight is a static check of this server's published manifest and tool schemas (closed schemas, declared access control, approval policy, injection indicators). It is not a runtime security certification. The badge links to the signed receipt.
+
 **Deterministic nested hive-mind orchestration over the Viridis A2A rails.**
 The hive does not think; it structures thinking. It hires N solver agents,
 forces independent adversarial review, synthesizes only what survives, and

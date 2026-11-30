@@ -1,5 +1,9 @@
 # Viridis Security Preflight (MCP server)
 
+[![Preflight passed · Viridis Security](https://mcp.viridis-security.com/security-preflight/badge/vsr_74982e664cbda5f62255938e.svg)](https://mcp.viridis-security.com/security-preflight/verify/vsr_74982e664cbda5f62255938e)
+
+> Preflight is a static check of this server's published manifest and tool schemas (closed schemas, declared access control, approval policy, injection indicators). It is not a runtime security certification. The badge links to the signed receipt.
+
 Registry name: `io.github.jdhart81/security-preflight`
 Remote endpoint (Streamable HTTP): `https://mcp.viridis-security.com/security-preflight/mcp`
 Source of the checks: this folder (`security-preflight-agent/`), Apache-2.0.
