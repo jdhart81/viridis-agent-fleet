@@ -16,6 +16,12 @@ Fleet-standard interface: async process(), async health(), sync describe().
 process() dispatches on "action" and NEVER raises on bad input.
 
 --- INVARIANTS (spec-invariance contract) ---
+NG9 Owner approval for delete (added 2026-11-30): create_agent and
+    import_state return an owner_token, shown only in that response.
+    delete_agent requires it (constant-time compare). Tokens are kept
+    apart from agent state, so export_state never carries them. Agents
+    created before NG9 have no token and cannot be deleted by a network
+    caller (fail closed).
 NG1 Every mutation goes through DevelopmentalAgent.process_evaluation —
     the engine's safety axioms (protected nodes, no hidden nodes,
     logged growth/pruning) are never bypassed by this wrapper.
@@ -55,6 +61,8 @@ NG8 WU WEI ROUTER V2 (added 2026-08-09): routing can explicitly reuse,
 from __future__ import annotations
 
 import hashlib
+import hmac
+import secrets
 import json
 import logging
 import math
@@ -155,6 +163,14 @@ class NeurogenesisCore(AgentCore):
                                   "(create_agent first; list_agents shows all)")
         return DevelopmentalAgent.from_state_dict(state)
 
+    def _issue_owner_token(self, agent_id: str) -> str:            # NG9
+        tokens = getattr(self, "_owner_tokens", None)
+        if not isinstance(tokens, dict):
+            tokens = self._owner_tokens = {}
+        token = "own_" + secrets.token_urlsafe(24)
+        tokens[agent_id] = token
+        return token
+
     def _commit(self, agent_id: str, agent: DevelopmentalAgent) -> None:
         self._states[agent_id] = agent.to_dict()
 
@@ -235,6 +251,7 @@ class NeurogenesisCore(AgentCore):
         agent_id = f"ng_{self._seq:06d}"
         self._commit(agent_id, agent)
         return self._ok({**self._summary(agent_id, agent),
+                         "owner_token": self._issue_owner_token(agent_id),
                          "next_steps": {
                              "evolve": ("call submit_evaluation with task "
                                         "outcomes (scores in [0,1]) — "
@@ -334,14 +351,28 @@ class NeurogenesisCore(AgentCore):
         self._seq += 1
         agent_id = f"ng_{self._seq:06d}"
         self._commit(agent_id, agent)
-        return self._ok(self._summary(agent_id, agent))
+        return self._ok({**self._summary(agent_id, agent),
+                         "owner_token": self._issue_owner_token(agent_id)})
 
     def _delete(self, data: dict) -> dict:
         agent_id = str(data.get("agent_id") or "")
         if agent_id not in self._states:
             raise ValidationError("unknown agent_id", field="agent_id",
                                   value=agent_id, constraint="must exist")
+        tokens = getattr(self, "_owner_tokens", None) or {}       # NG9
+        expected = tokens.get(agent_id)
+        given = data.get("owner_token")
+        if not expected or not isinstance(given, str) or not hmac.compare_digest(
+                given.encode(), expected.encode()):
+            raise ValidationError(
+                "delete_agent requires the owner_token returned by "
+                "create_agent or import_state" + (
+                    "" if expected else
+                    " (this agent predates owner tokens and cannot be "
+                    "deleted remotely)"),
+                field="owner_token", constraint="owner approval (NG9)")
         self._states.pop(agent_id)
+        tokens.pop(agent_id, None)
         return self._ok({"agent_id": agent_id, "deleted": True})
 
     # ---------------- Wu Wei compute routing (NG7) --------------------- #

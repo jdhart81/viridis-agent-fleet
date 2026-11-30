@@ -91,43 +91,43 @@ class TestStateMachine:
     async def test_happy_path_release(self, agent):
         eid = (await _open(agent))["data"]["escrow_id"]
         assert (await agent.process({"action": "fund", "escrow_id": eid}))["data"]["state"] == FUNDED
-        r = await agent.process({"action": "release", "escrow_id": eid, "delivery_proof": "sig"})
+        r = await agent.process({"action": "release", "_authority": agent.SYSTEM, "escrow_id": eid, "delivery_proof": "sig"})
         assert r["data"]["state"] == RELEASED
 
     @pytest.mark.asyncio
     async def test_cannot_release_before_funding(self, agent):
         eid = (await _open(agent))["data"]["escrow_id"]
-        r = await agent.process({"action": "release", "escrow_id": eid})
+        r = await agent.process({"action": "release", "_authority": agent.SYSTEM, "escrow_id": eid})
         assert r["status"] == "error"  # E4: OPEN -> RELEASED illegal
 
     @pytest.mark.asyncio
     async def test_open_refund_is_cancel(self, agent):
         eid = (await _open(agent))["data"]["escrow_id"]
-        r = await agent.process({"action": "refund", "escrow_id": eid, "reason": "cancel"})
+        r = await agent.process({"action": "refund", "_authority": agent.SYSTEM, "escrow_id": eid, "reason": "cancel"})
         assert r["data"]["state"] == REFUNDED  # E5
 
     @pytest.mark.asyncio
     async def test_release_idempotent(self, agent):
         eid = (await _open(agent))["data"]["escrow_id"]
         await agent.process({"action": "fund", "escrow_id": eid})
-        r1 = await agent.process({"action": "release", "escrow_id": eid})
-        r2 = await agent.process({"action": "release", "escrow_id": eid})
+        r1 = await agent.process({"action": "release", "_authority": agent.SYSTEM, "escrow_id": eid})
+        r2 = await agent.process({"action": "release", "_authority": agent.SYSTEM, "escrow_id": eid})
         assert r1["data"]["state"] == RELEASED and r2["data"]["state"] == RELEASED  # E6
 
     @pytest.mark.asyncio
     async def test_no_refund_after_release(self, agent):
         eid = (await _open(agent))["data"]["escrow_id"]
         await agent.process({"action": "fund", "escrow_id": eid})
-        await agent.process({"action": "release", "escrow_id": eid})
-        r = await agent.process({"action": "refund", "escrow_id": eid})
+        await agent.process({"action": "release", "_authority": agent.SYSTEM, "escrow_id": eid})
+        r = await agent.process({"action": "refund", "_authority": agent.SYSTEM, "escrow_id": eid})
         assert r["status"] == "error"  # E6 no double payout
 
     @pytest.mark.asyncio
     async def test_no_release_after_refund(self, agent):
         eid = (await _open(agent))["data"]["escrow_id"]
         await agent.process({"action": "fund", "escrow_id": eid})
-        await agent.process({"action": "refund", "escrow_id": eid})
-        r = await agent.process({"action": "release", "escrow_id": eid})
+        await agent.process({"action": "refund", "_authority": agent.SYSTEM, "escrow_id": eid})
+        r = await agent.process({"action": "release", "_authority": agent.SYSTEM, "escrow_id": eid})
         assert r["status"] == "error"
 
     @pytest.mark.asyncio
@@ -135,7 +135,7 @@ class TestStateMachine:
         eid = (await _open(agent))["data"]["escrow_id"]
         await agent.process({"action": "fund", "escrow_id": eid})
         await agent.process({"action": "dispute", "escrow_id": eid, "reason": "late"})
-        r = await agent.process({"action": "release", "escrow_id": eid})
+        r = await agent.process({"action": "release", "_authority": agent.SYSTEM, "escrow_id": eid})
         assert r["data"]["state"] == RELEASED  # DISPUTED -> RELEASED allowed
 
     @pytest.mark.asyncio
@@ -150,7 +150,7 @@ class TestAudit:
     async def test_audit_chain_valid(self, agent):
         eid = (await _open(agent))["data"]["escrow_id"]
         await agent.process({"action": "fund", "escrow_id": eid})
-        await agent.process({"action": "release", "escrow_id": eid})
+        await agent.process({"action": "release", "_authority": agent.SYSTEM, "escrow_id": eid})
         r = await agent.process({"action": "verify_audit", "escrow_id": eid})
         assert r["data"]["valid"] is True
         assert r["data"]["entries"] == 3  # open, fund, release
@@ -192,13 +192,13 @@ class TestProcessSyncE9:
         funded = agent.process_sync({"action": "fund", "escrow_id": eid,
                                      "payment_ref": "tx-1"})
         assert funded["data"]["state"] == FUNDED
-        released = agent.process_sync({"action": "release", "escrow_id": eid})
+        released = agent.process_sync({"action": "release", "_authority": agent.SYSTEM, "escrow_id": eid})
         assert released["data"]["state"] == RELEASED
         audit = agent.process_sync({"action": "verify_audit", "escrow_id": eid})
         assert audit["data"]["valid"] is True
 
     def test_e9_error_envelopes_never_raise(self, agent):
-        bad = agent.process_sync({"action": "release", "escrow_id": "nope"})
+        bad = agent.process_sync({"action": "release", "_authority": agent.SYSTEM, "escrow_id": "nope"})
         assert bad["status"] == "error"
         assert bad["error_type"] == "ValidationError"
         notdict = agent.process_sync("not a dict")
@@ -227,7 +227,7 @@ class TestProcessSyncE9:
         eid = agent.process_sync({"action": "open", "payer": "a", "payee": "b",
                                   "amount_minor": 100})["data"]["escrow_id"]
         agent.process_sync({"action": "fund", "escrow_id": eid})
-        first = agent.process_sync({"action": "release", "escrow_id": eid})
-        second = agent.process_sync({"action": "release", "escrow_id": eid})
+        first = agent.process_sync({"action": "release", "_authority": agent.SYSTEM, "escrow_id": eid})
+        second = agent.process_sync({"action": "release", "_authority": agent.SYSTEM, "escrow_id": eid})
         assert first["data"]["state"] == second["data"]["state"] == RELEASED
         assert first["data"]["audit_len"] == second["data"]["audit_len"]

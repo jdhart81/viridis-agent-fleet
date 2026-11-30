@@ -16,6 +16,15 @@ process() dispatches on "action" and NEVER raises on bad input — it returns a
 structured error envelope.
 
 --- INVARIANTS (spec-invariance contract) ---
+E11 Approval for money-moving actions. open issues two single-purpose
+    approval tokens, returned only to the opener (and on an open_ref replay):
+    release_token belongs to the payer, refund_token to the payee. release
+    needs release_token; refund needs refund_token. Tokens are compared in
+    constant time and never appear in status/list/audit. In-process system
+    callers (gateway payment consumption, arbitration rulings) pass
+    EscrowAgentCore.SYSTEM, an in-memory sentinel that JSON cannot express,
+    so no network caller can claim it. Escrows opened before E11 carry no
+    tokens and fail closed for network callers.
 E1  Escrow state machine is forward-only:
         OPEN -> FUNDED -> (RELEASED | REFUNDED | DISPUTED)
         DISPUTED -> (RELEASED | REFUNDED)      (arbiter resolves)
@@ -50,6 +59,8 @@ E10 IDEMPOTENT OPEN (added 2026-07-17; live evidence: 7 of 12 escrows
 """
 
 import hashlib
+import hmac
+import secrets
 import json
 import logging
 import math
@@ -159,6 +170,8 @@ class Escrow:
     state: str = OPEN
     created_at: str = field(default_factory=_utcnow)
     audit: List[Dict[str, Any]] = field(default_factory=list)
+    release_token: Optional[str] = field(default=None, repr=False)  # E11
+    refund_token: Optional[str] = field(default=None, repr=False)   # E11
 
     def net_to_payee(self) -> int:
         return self.amount_minor - self.fee_minor
@@ -183,6 +196,8 @@ class Escrow:
 
 class EscrowAgentCore(AgentCore):
     """Escrow & settlement engine for A2A transactions."""
+
+    SYSTEM = object()  # E11: in-process authority; not expressible in JSON
 
     def __init__(self, config: Optional[AgentConfig] = None):
         super().__init__(config or AgentConfig(name="agent-escrow-agent"))
@@ -209,6 +224,37 @@ class EscrowAgentCore(AgentCore):
             )
         esc.state = target
         self._append_audit(esc, event, detail)
+
+    @staticmethod
+    def _approvals(esc: Escrow) -> dict:
+        """E11: returned only by open (and its open_ref replay)."""
+        if not getattr(esc, "release_token", None):
+            return {}
+        return {"approvals": {
+            "release_token": esc.release_token,
+            "refund_token": esc.refund_token,
+            "note": ("Give release_token to the payer and refund_token to the "
+                     "payee. release_escrow needs the payer's token; "
+                     "refund_escrow needs the payee's. Shown only here."),
+        }}
+
+    def _require_approval(self, esc: Escrow, data: dict, kind: str) -> None:
+        """E11: a network caller must present the escrow's approval token."""
+        if data.get("_authority") is self.SYSTEM:
+            return
+        expected = getattr(esc, f"{kind}_token", None)
+        given = data.get("approval_token")
+        holder = "payer" if kind == "release" else "payee"
+        if not expected:
+            raise ValidationError(
+                f"this escrow was opened before approvals; {kind} needs the "
+                "arbitration path or a re-opened escrow",
+                field="approval_token", constraint="approval required (E11)")
+        if not isinstance(given, str) or not hmac.compare_digest(
+                given.encode(), expected.encode()):
+            raise ValidationError(
+                f"{kind} requires the {holder}'s {kind}_token from open_escrow",
+                field="approval_token", constraint="approval required (E11)")
 
     # -- dispatch ----------------------------------------------------------
     def process_sync(self, input_data: dict) -> dict:
@@ -276,7 +322,8 @@ class EscrowAgentCore(AgentCore):
         if ref is not None and ref in refs:
             prior = self._escrows.get(refs[ref])
             if prior is not None:
-                return self._ok({**prior.public(), "duplicate": True})
+                return self._ok({**prior.public(), "duplicate": True,
+                                 **self._approvals(prior)})
         for f in ("payer", "payee", "amount_minor"):
             if f not in data:
                 raise ValidationError(f"missing '{f}'", field=f, constraint="required")
@@ -296,12 +343,14 @@ class EscrowAgentCore(AgentCore):
             amount_minor=amount, currency=data.get("currency", "USD"),
             fee_minor=fee_minor, terms=data.get("terms", ""),
             deadline=data.get("deadline"),
+            release_token="rel_" + secrets.token_urlsafe(24),   # E11
+            refund_token="ref_" + secrets.token_urlsafe(24),
         )
         self._append_audit(esc, "open", {"amount_minor": amount, "fee_minor": fee_minor})
         self._escrows[eid] = esc
         if ref is not None:                      # E10
             refs[ref] = eid
-        return self._ok(esc.public())
+        return self._ok({**esc.public(), **self._approvals(esc)})
 
     def _fund(self, data: dict) -> dict:
         esc = self._get(data)
@@ -312,6 +361,7 @@ class EscrowAgentCore(AgentCore):
 
     def _release(self, data: dict) -> dict:
         esc = self._get(data)
+        self._require_approval(esc, data, "release")   # E11
         if esc.state == RELEASED:            # E6 exactly-once
             return self._ok(esc.public())
         if esc.state == REFUNDED:
@@ -324,6 +374,7 @@ class EscrowAgentCore(AgentCore):
 
     def _refund(self, data: dict) -> dict:
         esc = self._get(data)
+        self._require_approval(esc, data, "refund")    # E11
         if esc.state == REFUNDED:            # E6
             return self._ok(esc.public())
         if esc.state == RELEASED:

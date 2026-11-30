@@ -136,7 +136,9 @@ async def test_routing_and_lifecycle(core):
     assert steps["status"] == "ok"
     listing = await core.process({"action": "list_agents"})
     assert listing["data"]["count"] == 1
-    deleted = await core.process({"action": "delete_agent", "agent_id": aid})
+    token = core._owner_tokens[aid]
+    deleted = await core.process({"action": "delete_agent", "agent_id": aid,
+                                  "owner_token": token})
     assert deleted["data"]["deleted"] is True
     assert (await core.process({"action": "list_agents"}))["data"]["count"] == 0
 
