@@ -133,11 +133,13 @@ async def main() -> int:
     say(f"\n[4] SETTLEMENT — arbiter instruction '{r['escrow_instruction']}' executes")
     action = "refund" if r["escrow_instruction"] == "refund" else "release"
     settled = await escrow.process({"action": action, "escrow_id": eid,
+                                    "_authority": escrow.SYSTEM,   # E11: ruling executes in-process
                                     "reason": f"arbitration {cid}: {r['ruling_hash'][:12]}"})
     check("DISPUTED escrow settles per the ruling",
           settled["status"] == "ok"
           and settled["data"]["state"] in ("RELEASED", "REFUNDED"))
-    double = await escrow.process({"action": "release", "escrow_id": eid})
+    double = await escrow.process({"action": "release", "escrow_id": eid,
+                                   "_authority": escrow.SYSTEM})
     check("no double-spend after arbitration",
           double["status"] == "ok" and double["data"]["state"] == settled["data"]["state"])
 

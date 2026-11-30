@@ -114,8 +114,12 @@ async def main() -> int:
 
     await escrow.process({"action": "fund", "escrow_id": eid, "payment_ref": "x402_tok_abc"})
     say("      ... provider delivers the STEP file, buyer verifies ...")
+    stranger = await escrow.process({"action": "release", "escrow_id": eid})
+    check(stranger["status"] == "error",
+          "release without the payer's approval is refused (E11)")
     rel = await escrow.process({
-        "action": "release", "escrow_id": eid, "delivery_proof": "sha256:deadbeef"})
+        "action": "release", "escrow_id": eid, "delivery_proof": "sha256:deadbeef",
+        "approval_token": op["data"]["approvals"]["release_token"]})
     check(rel["data"]["state"] == "RELEASED", "funds released to provider on delivery")
 
     aud = await escrow.process({"action": "verify_audit", "escrow_id": eid})
@@ -146,10 +150,13 @@ async def main() -> int:
     eid2 = op2["data"]["escrow_id"]
     await escrow.process({"action": "fund", "escrow_id": eid2})
     await escrow.process({"action": "dispute", "escrow_id": eid2, "reason": "wrong tolerances"})
-    ref = await escrow.process({"action": "refund", "escrow_id": eid2, "reason": "arbiter: buyer"})
+    # the arbiter's ruling executes in-process (E11 system authority)
+    ref = await escrow.process({"action": "refund", "escrow_id": eid2, "reason": "arbiter: buyer",
+                                "_authority": escrow.SYSTEM})
     check(ref["data"]["state"] == "REFUNDED", "disputed job refunds the buyer (no funds lost)")
     # exactly-once: cannot now release the refunded escrow
-    bad = await escrow.process({"action": "release", "escrow_id": eid2})
+    bad = await escrow.process({"action": "release", "escrow_id": eid2,
+                                "_authority": escrow.SYSTEM})
     check(bad["status"] == "error", "double-spend blocked: cannot release a refunded escrow")
 
     await trust.process({"action": "record_outcome", "agent_id": "cad-bot-7", "kind": "dispute_lost"})
