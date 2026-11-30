@@ -78,7 +78,9 @@ async def open_escrow(payer: str, payee: str, amount_minor: int, currency: str =
     integer in minor units (cents). The platform fee is computed and FROZEN at
     open (ceil bps). Returns the escrow_id (state OPEN). RETRY-SAFE: pass
     open_ref=<your job id> and a replayed open returns the ORIGINAL escrow
-    (duplicate=true) instead of minting another one (E10)."""
+    (duplicate=true) instead of minting another one (E10). Also returns
+    approvals.release_token (give to the payer) and approvals.refund_token
+    (give to the payee); release and refund each need one (E11)."""
     payload = {"action": "open", "payer": payer, "payee": payee,
                "amount_minor": amount_minor, "currency": currency,
                "terms": terms, "deadline": deadline}
@@ -97,18 +99,24 @@ async def fund_escrow(escrow_id: str, payment_ref: str = "") -> str:
 
 
 @mcp.tool(annotations=_DESTRUCTIVE)
-async def release_escrow(escrow_id: str, delivery_proof: str = "") -> str:
+async def release_escrow(escrow_id: str, approval_token: str,
+                         delivery_proof: str = "") -> str:
     """Release a FUNDED/DISPUTED escrow to the payee (exactly-once — a repeat
-    release returns the existing terminal record, never a double payout)."""
+    release returns the existing terminal record, never a double payout).
+    Requires the payer's approval: the release_token returned by open_escrow."""
     return await _run({"action": "release", "escrow_id": escrow_id,
-                 "delivery_proof": delivery_proof})
+                       "approval_token": approval_token,
+                       "delivery_proof": delivery_proof})
 
 
 @mcp.tool(annotations=_DESTRUCTIVE)
-async def refund_escrow(escrow_id: str, reason: str = "") -> str:
+async def refund_escrow(escrow_id: str, approval_token: str,
+                        reason: str = "") -> str:
     """Refund an OPEN/FUNDED/DISPUTED escrow to the payer (exactly-once).
-    Refunding an OPEN escrow is a cancel."""
-    return await _run({"action": "refund", "escrow_id": escrow_id, "reason": reason})
+    Refunding an OPEN escrow is a cancel. Requires the payee's approval: the
+    refund_token returned by open_escrow."""
+    return await _run({"action": "refund", "escrow_id": escrow_id,
+                       "approval_token": approval_token, "reason": reason})
 
 
 @mcp.tool(annotations=_WRITE)

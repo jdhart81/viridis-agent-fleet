@@ -78,7 +78,8 @@ async def create_agent(genome: Dict[str, Any],
     """Create a developmental agent from a digital genome:
     {agent_name, purpose, initial_nodes (unique, >=1), fitness_metrics
     (>=1), optional growth_rules / safety_axioms}. Returns agent_id +
-    initial graph summary."""
+    initial graph summary plus an owner_token (shown once) that
+    delete_agent requires."""
     return await _run({"action": "create_agent", "genome": genome,
                        **({"request_id": request_id}
                           if request_id is not None else {})})
@@ -145,10 +146,12 @@ async def import_state(state: Dict[str, Any],
 
 
 @mcp.tool(annotations=_DESTRUCTIVE)
-async def delete_agent(agent_id: str,
+async def delete_agent(agent_id: str, owner_token: str,
                        request_id: Optional[str] = None) -> str:
-    """Remove a developmental agent from this mount."""
+    """Remove a developmental agent from this mount. Requires the owner's
+    approval: the owner_token returned by create_agent or import_state."""
     return await _run({"action": "delete_agent", "agent_id": agent_id,
+                       "owner_token": owner_token,
                        **({"request_id": request_id}
                           if request_id is not None else {})})
 
