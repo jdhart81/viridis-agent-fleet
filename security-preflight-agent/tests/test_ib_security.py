@@ -16,10 +16,10 @@ import pytest
 from src import core as C
 
 SRC = Path(C.__file__).parent
-# Pinned to viridis-security/mcp-services-sdk main (46b61ed). Sync deliberately.
+# Pinned to viridis-security/mcp-services-sdk registry v2 (#16). Sync deliberately.
 PINNED = {
-    "capability_budget.py": "33a5fef7deec1d2c0639d994cb49783407fc688fa2f2b3586d33d7f3a26618d7",
-    "ib_claims.json": "c9716aaba42a8c51d2d989e419873d5f97f844c2cd9d9a3d701a630a948faaab",
+    "capability_budget.py": "40f4f462a4131f049a2593433cbdf33f67c7d89239cc795420b34d9e3c8f239d",
+    "ib_claims.json": "fddaddb39a80067776a3a2691da099f5d6c67259927e0dd200c8ebf1d54ec478",
 }
 SECRET_TOOL = "read_status_7c1e"
 

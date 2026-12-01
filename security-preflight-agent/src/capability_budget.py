@@ -1,6 +1,7 @@
 """Capability budget: Shannon upper bounds on information a tool can emit per call.
 
-Backed by IB-L1 (derived): information per call <= log2 |valid outputs|.
+Per call: Shannon counting bound (SHANNON-COUNT), information <= log2 |valid outputs|.
+Per minute: IB Lemma 1 (IB-L1, data-processing bound) gives rate * bits per call.
 All quantities are in bits and every dict carries ``units: "bits"``.
 
 Invariants (tests in tests/test_capability_budget.py):
@@ -194,8 +195,8 @@ def unbounded_finding(tool_name: str, budget: Mapping[str, Any]) -> Optional[Dic
         "tool": tool_name,
         "severity": "low" if budget["side_effect_class"] == "none" else "medium",
         "detail": "No outputSchema, or the schema admits unboundedly many outputs; "
-                  "no Shannon bound (IB-L1) can be computed for this tool.",
-        "backed_by": ["IB-L1"],
+                  "no Shannon counting bound can be computed for this tool.",
+        "backed_by": ["SHANNON-COUNT"],
     }
 
 
@@ -223,6 +224,6 @@ def server_budget(tools: Sequence[Mapping[str, Any]],
         "bits_per_min_max": None if (any_unbounded or not per_min or any(p is None for p in per_min))
         else sum(per_min),
         "units": UNITS,
-        "backed_by": ["IB-L1"],
+        "backed_by": ["SHANNON-COUNT", "IB-L1"],
     }
     return {"tools": per_tool, "server": aggregate, "findings": findings}

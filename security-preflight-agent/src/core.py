@@ -102,7 +102,7 @@ def maxwell_price_schedule(server_budget: dict) -> dict:
         "applies": bits is not None,
         "note": None if bits is not None else
                 "unbounded tool output: cap bits_per_call before metering",
-        "backed_by": ["RO-HASH", "IB-L1"],
+        "backed_by": ["RO-HASH", "SHANNON-COUNT"],
     }
 BADGE_RECEIPT_ID_RE = re.compile(r"^vsr_[a-f0-9]{24}$")
 MAX_SERVER_URL_CHARS = 512
