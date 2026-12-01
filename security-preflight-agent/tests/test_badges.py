@@ -106,7 +106,9 @@ def test_badge_record_holds_only_server_date_result_id(core):
     assert set(rec["bit_budget"]) == {"read_bits_per_call_max", "bits_per_min_max",
                                       "unbounded", "units"}
     assert rec["server"] == "https://buyer.example/mcp"
-    blob = row[0] + json.dumps(core.badge_view(rid))
+    # Scan the signed record and the public view, not the random base64 signature,
+    # which can contain short strings such as "pw" by chance.
+    blob = json.dumps(rec) + json.dumps(core.badge_view(rid))
     for secret in ["user", "pw", "token", "secret", "frag", "buyer-safe-agent", "read_status", "bearer"]:
         assert secret not in blob.replace("buyer.example", "")
 
