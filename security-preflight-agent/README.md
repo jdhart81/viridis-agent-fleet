@@ -31,6 +31,14 @@ proof of safety.
 Each check returns `pass`, `warning` or `finding` with a severity. The
 overall `verdict` is `fail` when any finding is present.
 
+## Capability budget and receipt v2
+
+Each `security_preflight` scan also reports a **capability budget**: an upper bound, in bits, on what each tool can return per call, computed from its `outputSchema` with Shannon counting bounds (IB Lemma 1, derived). Examples: `boolean` 1 bit, an `enum` of n values log2 n, a string with `maxLength` L at most 21L + log2(L+1). A tool with no `outputSchema`, or one that admits unboundedly many outputs (including objects without `additionalProperties: false`), is reported as unbounded with an "unbounded information egress" note (low if `readOnlyHint` is true, otherwise medium). These notes sit beside the checks and do not change the pass, review or fail verdict.
+
+The delivered record keeps the `viridis-security-receipt-v1` receipt exactly as before, so Agent Market import is unchanged. It adds `receipt_v2`, signed with the same Ed25519 key and bound to the v1 receipt by SHA-256, carrying units, the server-level bit budget, the default Maxwell price schedule (cost in expected SHA-256 hashes under a random-oracle model), the claims registry snapshot (`backed_by`, from `src/ib_claims.json`) and this label: "Measured bounds use Shannon information and a random-oracle hash-search model. The Intelligence Bound is a conjecture; theorem statuses are listed."
+
+Pass badges and the verify page show only the server, date, result, receipt id, server-level bit budget and that label.
+
 ## Tools
 
 | Tool | Price | Inputs | Output |

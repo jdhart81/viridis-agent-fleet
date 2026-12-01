@@ -46,8 +46,12 @@ def test_pass_issues_badge_with_markdown_and_urls(core):
     assert b["verify_url"] == f"{base}/verify/{rid}"
     assert b["markdown"] == f"[![Preflight passed · Viridis Security]({base}/badge/{rid}.svg)]({base}/verify/{rid})"
     v = core.badge_view(rid)
+    # v2 badges add only the server-level bit budget and the claim label (S11).
     assert v == {"state": "passed", "receipt_id": rid, "server": "https://buyer.example/mcp",
-                 "date": out["receipt"]["issued_at"][:10]}
+                 "date": out["receipt"]["issued_at"][:10],
+                 "bit_budget": {"read_bits_per_call_max": None, "bits_per_min_max": None,
+                                "unbounded": True, "units": "bits"},
+                 "claim_label": C.CLAIM_LABEL}
 
 
 def test_failed_or_review_scans_get_no_badge(core):
@@ -97,9 +101,14 @@ def test_badge_record_holds_only_server_date_result_id(core):
     row = core._receipt_db.execute(
         "SELECT record_json FROM security_preflight_badges WHERE receipt_id=?", (rid,)).fetchone()
     rec = json.loads(row[0])["badge"]
-    assert set(rec) == {"protocol", "receipt_id", "server", "date", "result"}
+    assert set(rec) == {"protocol", "receipt_id", "server", "date", "result",
+                        "bit_budget", "claim_label"}
+    assert set(rec["bit_budget"]) == {"read_bits_per_call_max", "bits_per_min_max",
+                                      "unbounded", "units"}
     assert rec["server"] == "https://buyer.example/mcp"
-    blob = row[0] + json.dumps(core.badge_view(rid))
+    # Scan the signed record and the public view, not the random base64 signature,
+    # which can contain short strings such as "pw" by chance.
+    blob = json.dumps(rec) + json.dumps(core.badge_view(rid))
     for secret in ["user", "pw", "token", "secret", "frag", "buyer-safe-agent", "read_status", "bearer"]:
         assert secret not in blob.replace("buyer.example", "")
 
