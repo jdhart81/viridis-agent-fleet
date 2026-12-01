@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import asyncio
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -41,6 +42,68 @@ MAX_SAMPLES = 20
 MAX_SAMPLE_CHARS = 8_192
 RECEIPT_TTL_DAYS = 30
 BADGE_PROTOCOL = "viridis-preflight-badge-v1"
+BADGE_PROTOCOL_V2 = "viridis-preflight-badge-v2"
+RECEIPT_V2_PROTOCOL = "viridis-security-receipt-v2"
+CLAIM_LABEL = (
+    "Measured bounds use Shannon information and a random-oracle hash-search "
+    "model. The Intelligence Bound is a conjecture; theorem statuses are listed.")
+# Default Maxwell pricing a gate would apply to this server (maxwells-defense
+# BitBudgetConfig defaults). Cost is expected SHA-256 hashes, 2^d.
+MAXWELL_DEFAULTS = {"d_base": 12, "d_max": 24, "free_bits": 65536,
+                    "window_seconds": 86400}
+_BADGE_V1_FIELDS = frozenset({"protocol", "receipt_id", "server", "date", "result"})
+_BADGE_V2_FIELDS = _BADGE_V1_FIELDS | {"bit_budget", "claim_label"}
+_PUBLIC_BUDGET_KEYS = ("read_bits_per_call_max", "bits_per_min_max", "unbounded", "units")
+
+
+def _load_sibling(name: str):
+    """Load a vendored sibling module by path (core.py is also loaded by path)."""
+    path = Path(__file__).with_name(name + ".py")
+    spec = importlib.util.spec_from_file_location(
+        "viridis_security_preflight_" + name, path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+capability_budget = _load_sibling("capability_budget")
+_CLAIMS_BYTES = Path(__file__).with_name("ib_claims.json").read_bytes()
+CLAIMS_REGISTRY_SHA256 = hashlib.sha256(_CLAIMS_BYTES).hexdigest()
+
+
+def claims_snapshot() -> list:
+    """backed_by: the registry entries exactly as stored (fresh copy each call)."""
+    return json.loads(_CLAIMS_BYTES.decode("utf-8"))["claims"]
+
+
+def _budget_tool(tool: dict, name: str) -> dict:
+    """Output schema and annotations, read only for the capability budget."""
+    out = {"name": name}
+    for field in ("outputSchema", "output_schema"):
+        if field in tool:
+            out["outputSchema"] = tool[field]
+            break
+    annotations = tool.get("annotations")
+    if isinstance(annotations, dict):
+        out["annotations"] = annotations
+    return out
+
+
+def maxwell_price_schedule(server_budget: dict) -> dict:
+    bits = server_budget.get("read_bits_per_call_max")
+    return {
+        **MAXWELL_DEFAULTS,
+        "bits_per_call": bits,
+        "rule": "d = d_base if bits <= free_bits else "
+                "min(d_max, d_base + ceil(log2(bits / free_bits)))",
+        "cost_units": "expected SHA-256 hashes (random-oracle model)",
+        "units": "bits",
+        "applies": bits is not None,
+        "note": None if bits is not None else
+                "unbounded tool output: cap bits_per_call before metering",
+        "backed_by": ["RO-HASH", "IB-L1"],
+    }
 BADGE_RECEIPT_ID_RE = re.compile(r"^vsr_[a-f0-9]{24}$")
 MAX_SERVER_URL_CHARS = 512
 
@@ -304,6 +367,67 @@ def _signer_fingerprint() -> Optional[str]:
         return None
 
 
+def public_bit_budget(server_budget: dict) -> dict:
+    """The only budget fields a badge, verify page or public view may show."""
+    return {k: server_budget.get(k) for k in _PUBLIC_BUDGET_KEYS}
+
+
+def _valid_public_budget(value: Any) -> bool:
+    if not isinstance(value, dict) or set(value) != set(_PUBLIC_BUDGET_KEYS):
+        return False
+    if value["units"] != "bits" or type(value["unbounded"]) is not bool:
+        return False
+    for k in ("read_bits_per_call_max", "bits_per_min_max"):
+        v = value[k]
+        if v is not None and (type(v) not in (int, float) or v < 0):
+            return False
+    return True
+
+
+def build_receipt_v2(receipt: dict, *, verdict: str, server_url: Optional[str],
+                     server_budget: dict) -> dict:
+    """Receipt v2: a separately signed record bound to the unchanged v1 receipt.
+
+    The v1 ``receipt`` keeps its exact field set because Agent Market verifies
+    that set and recomputes the receipt id from it. v2 binds it by SHA-256 and
+    adds units, the server-level capability budget, the Maxwell price schedule,
+    the claims registry snapshot (backed_by) and the claim label, signed with
+    the same Ed25519 key.
+    """
+    return {
+        "protocol": RECEIPT_V2_PROTOCOL,
+        "receipt_version": 2,
+        "receipt_id": receipt["receipt_id"],
+        "v1_receipt_sha256": _sha256(receipt),
+        "issuer_id": receipt["issuer_id"],
+        "server_url": server_url,
+        "issued_at": receipt["issued_at"],
+        "result": verdict,
+        "units": "bits",
+        "capability_budget": dict(server_budget),
+        "maxwell_price_schedule": maxwell_price_schedule(server_budget),
+        "backed_by": claims_snapshot(),
+        "backed_by_registry_sha256": CLAIMS_REGISTRY_SHA256,
+        "claim_label": CLAIM_LABEL,
+    }
+
+
+def verify_receipt_v2(record: dict, public_key) -> bool:
+    """True iff the v2 signature verifies and v2 binds the delivered v1 receipt."""
+    try:
+        v2, v1 = record["receipt_v2"], record["receipt"]
+        if v2.get("receipt_version") != 2 or v2.get("protocol") != RECEIPT_V2_PROTOCOL:
+            return False
+        if v2.get("v1_receipt_sha256") != _sha256(v1) or v2.get("receipt_id") != v1.get("receipt_id"):
+            return False
+        sig = record["receipt_v2_signature_b64"]
+        public_key.verify(base64.urlsafe_b64decode(sig + "=" * (-len(sig) % 4)),
+                          _stable(v2).encode("utf-8"))
+        return True
+    except Exception:
+        return False
+
+
 class SecurityPreflightCore:
     """Fleet-standard deterministic Security Preflight core."""
 
@@ -493,13 +617,15 @@ class SecurityPreflightCore:
                 f"maximum is {MAX_TOOLS}",
                 "manifest.tools")
         normalized_tools = []
+        budget_tools = []
         for index, tool in enumerate(tools):
             if not isinstance(tool, dict):
                 raise PreflightError(
                     "each manifest tool must be an object",
                     f"manifest.tools[{index}]")
-            normalized_tools.append(
-                {"name": _tool_name(tool, index), "schema": _tool_schema(tool)})
+            name = _tool_name(tool, index)
+            normalized_tools.append({"name": name, "schema": _tool_schema(tool)})
+            budget_tools.append(_budget_tool(tool, name))
         allowed = _string_list(
             policy.get("allowed_tools"), "policy.allowed_tools")
         denied = _string_list(
@@ -513,6 +639,7 @@ class SecurityPreflightCore:
             "subject_profile_sha256": subject_profile_sha256,
             "policy": policy,
             "tools": normalized_tools,
+            "budget_tools": budget_tools,
             "policy_present": bool(policy),
             "allowed": allowed,
             "denied": denied,
@@ -708,6 +835,7 @@ class SecurityPreflightCore:
         key = _load_signing_key()
         checks = self._checks(data)
         counts = self._counts(checks)
+        budget = capability_budget.server_budget(data["budget_tools"])
         verdict = (
             "fail" if counts["findings"]
             else "review" if counts["warnings"]
@@ -755,6 +883,8 @@ class SecurityPreflightCore:
             "input_redacted": True,
             "runtime_tested": False,
             "independent_assessment": False,
+            # Informational: kept outside `checks` so pass/fail is unchanged.
+            "capability_budget": budget,
         }
         evidence_sha256 = _sha256(evidence)
         issued = _now()
@@ -782,11 +912,18 @@ class SecurityPreflightCore:
                 f"{public_base}/security-preflight/receipts/{receipt_id}"),
         }
         signature_b64 = _b64url(key.sign(_stable(receipt).encode("utf-8")))
+        server_url = normalize_server_url(data["manifest"].get("endpoint"))
+        receipt_v2 = build_receipt_v2(
+            receipt, verdict=verdict, server_url=server_url,
+            server_budget=budget["server"])
         public_record = {
             "status": "ok",
             "service": "viridis-security-preflight",
             "receipt": receipt,
             "signature_b64": signature_b64,
+            "receipt_v2": receipt_v2,
+            "receipt_v2_signature_b64": _b64url(
+                key.sign(_stable(receipt_v2).encode("utf-8"))),
             "evidence": evidence,
             "privacy": {
                 "raw_manifest_stored": False,
@@ -795,7 +932,8 @@ class SecurityPreflightCore:
             },
         }
         self._store_receipt(public_record)
-        badge = (self._issue_badge(key, receipt_id, data["manifest"], issued)
+        badge = (self._issue_badge(key, receipt_id, data["manifest"], issued,
+                                   receipt_v2["capability_budget"])
                  if verdict == "pass" else None)
         market_eligible = bool(data["subject_profile_sha256"])
         return {
@@ -921,7 +1059,8 @@ class SecurityPreflightCore:
         return record
 
     def _issue_badge(self, key, receipt_id: str, manifest: dict,
-                     issued: datetime) -> Optional[dict]:
+                     issued: datetime,
+                     server_budget: Optional[dict] = None) -> Optional[dict]:
         """B2/B3: a separate signed record for a PASSED scan only.
 
         Carries exactly {protocol, receipt_id, server, date, result}; no
@@ -936,6 +1075,10 @@ class SecurityPreflightCore:
         record = {"protocol": BADGE_PROTOCOL, "receipt_id": receipt_id,
                   "server": server, "date": issued.date().isoformat(),
                   "result": "passed"}
+        if server_budget is not None:  # v2: adds only server-level budget + label
+            record.update(protocol=BADGE_PROTOCOL_V2,
+                          bit_budget=public_bit_budget(server_budget),
+                          claim_label=CLAIM_LABEL)
         signed = {"badge": record,
                   "signature_b64": _b64url(key.sign(_stable(record).encode("utf-8")))}
         try:
@@ -974,8 +1117,12 @@ class SecurityPreflightCore:
                 return nv
             signed = json.loads(row[0])
             record = signed["badge"]
-            if (set(record) != {"protocol", "receipt_id", "server", "date", "result"}
-                    or record["protocol"] != BADGE_PROTOCOL
+            fields = set(record)
+            v2 = record.get("protocol") == BADGE_PROTOCOL_V2
+            if (fields != (_BADGE_V2_FIELDS if v2 else _BADGE_V1_FIELDS)
+                    or record["protocol"] not in (BADGE_PROTOCOL, BADGE_PROTOCOL_V2)
+                    or (v2 and (record["claim_label"] != CLAIM_LABEL
+                                or not _valid_public_budget(record["bit_budget"])))
                     or record["receipt_id"] != receipt_id
                     or record["result"] != "passed"
                     or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(record["date"]))
@@ -990,8 +1137,12 @@ class SecurityPreflightCore:
                     or underlying.get("evidence", {}).get("verdict") != "pass"
                     or underlying.get("receipt", {}).get("receipt_id") != receipt_id):
                 return nv
-            return {"state": "passed", "receipt_id": receipt_id,
+            view = {"state": "passed", "receipt_id": receipt_id,
                     "server": record["server"], "date": record["date"]}
+            if v2:
+                view.update(bit_budget=record["bit_budget"],
+                            claim_label=record["claim_label"])
+            return view
         except Exception:
             return nv
 
@@ -1026,6 +1177,11 @@ class SecurityPreflightCore:
             counts = receipt.get('result_counts',{})
             summary = {'result_counts':{key:value for key,value in counts.items()
                 if key in known_counts and type(value) is int and 0 <= value <= 100000}}
+            v2 = record.get('receipt_v2')
+            if isinstance(v2, dict) and _valid_public_budget(
+                    public_bit_budget(v2.get('capability_budget') or {})):
+                summary['bit_budget'] = public_bit_budget(v2['capability_budget'])
+                summary['claim_label'] = CLAIM_LABEL
             verdict = evidence.get('verdict',record.get('verdict'))
             if verdict in {'pass','review','fail','NO_INDICATORS','REVIEW_INDICATORS'}:
                 summary['verdict'] = verdict
@@ -1137,6 +1293,9 @@ class SecurityPreflightCore:
             ],
             "claim_boundary": CLAIM_BOUNDARY,
             "receipt_protocol": PROTOCOL,
+            "receipt_v2_protocol": RECEIPT_V2_PROTOCOL,
+            "claims_registry_sha256": CLAIMS_REGISTRY_SHA256,
+            "claim_label": CLAIM_LABEL,
             "receipt_issuer_id": ISSUER_ID,
             "receipt_public_key_b64": public_key,
             "privacy": (
