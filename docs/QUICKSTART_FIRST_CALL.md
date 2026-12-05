@@ -30,7 +30,7 @@ advice.
 ## Developers: one MCP call
 
 Every fleet agent is a plain MCP streamable-http endpoint. No signup or API key
-is needed for discovery. Most priced agents give **10 free calls per UTC day**.
+is needed for discovery. Most priced agents give **10 free calls per UTC day (up to 100 per month)**.
 The provider-backed Hive has **no execution free tier** and costs
 **$5.00/solve** so its solver and model costs remain covered; its read-only
 tools and unpaid x402 preflight remain free. The settlement rails are free
@@ -481,7 +481,7 @@ curl -s https://mcp.viridisconservation.com/payments/mcp \
 A bonded service tells buyers exactly what happens if it fails to deliver —
 that is what closes stranger deals.
 
-## Every priced service (10 free calls/day each, per caller)
+## Every priced service (10 free calls/day (100/month) each, per caller)
 
 smartscale 50¢/measurement · protogen $1/CAD job · taxcredit-engine $2/scenario ·
 ghg-ledger $1/inventory · quantity-takeoff 50¢/takeoff · disclosure-compiler

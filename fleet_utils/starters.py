@@ -40,7 +40,8 @@ from __future__ import annotations
 
 from typing import Any, Callable, Dict, List, Optional
 
-FREE_LINE = "The first 10 calls per day are free, with no key or account."
+FREE_LINE = ("The first 10 calls per day are free (up to 100 a month), "
+             "with no key or account.")
 
 INSTRUCTIONS: Dict[str, str] = {
     "ghg-ledger": (

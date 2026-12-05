@@ -338,8 +338,9 @@ def render(entry: dict, record: dict, catalog: dict, captured_at: str) -> str:
                   "Response (shortened):", "", "```json", *response, "```", ""]
     lines += ["## Pricing and authentication", "",
               "Read-only and verification tools are free. Paid tools include 10 free calls per "
-              "caller per UTC day over MCP; after that a call returns `payment_required` with the "
-              "exact price and ways to pay (card credits, a monthly seat, or x402 USDC on Base). "
+              "caller per UTC day (up to 100 per month) over MCP; after that a call returns "
+              "`payment_required` with the exact price and ways to pay, card first (credit "
+              "packs or monthly auto-refill), then a monthly seat, or x402 USDC on Base. "
               "Per-call prices shown above come from the live x402 catalog; a paid tool without "
               "one states its price in that `payment_required` answer. "
               "Nothing is charged without a separate, explicit payment. A call that cannot be "

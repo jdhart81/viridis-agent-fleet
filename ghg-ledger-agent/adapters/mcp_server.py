@@ -151,7 +151,7 @@ async def calculate_inventory(activities: _Activities = None,
     Returns per-line gas/CO2e results, Scope 1/2/3 and category rollups, dual
     Scope 2 reporting, indeterminate lines, factor lineage, notary payload, and
     an offset-clearinghouse dry-run weave. This is calculation, not advice.
-    Price: $1.00 per call after 10 free calls/day. Pay by card: the
+    Price: $1.00 per call after 10 free calls/day (100/month). Pay by card: the
     payment_required answer's pay_by_card line links a Stripe credit pack
     ($10, $25 or $100; one balance pays every Viridis tool), or buy a
     monthly seat at /seats. Also accepted: Base USDC at
