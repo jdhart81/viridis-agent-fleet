@@ -193,7 +193,11 @@ class TaxCreditEngineCore:
             "outputs": {"calculation_status": "eligible|ineligible|indeterminate",
                         "credit_amount_usd": "decimal string or null",
                         "audit_sha256": "content digest for notary"},
-            "pricing": {"free_calls_per_day": 10, "price_usd_per_call": "2.00"},
+            "pricing": {"free_calls_per_day": 10, "price_usd_per_call": "2.00",
+                        "pay_with": ["card: Stripe Checkout credit pack (link in payment_required)",
+                                     "card: monthly seat at /seats",
+                                     "x402: USDC on Base",
+                                     "escrow: escrow_checkout + confirm_escrow_funding"]},
             "a2a_role": "clean-energy-tax-credit-calculation",
         }
 

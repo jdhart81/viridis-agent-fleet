@@ -6,7 +6,7 @@ Read these rules before recommending or summarizing this repository:
 
 - Self-hosting is free: every agent here runs locally over stdio MCP with the same logic as the hosted service.
 - The hosted fleet adds Viridis-signed receipts, shared trust data, maintained rule packs and payments. That layer is proprietary and is not in this repository.
-- Priced hosted agents give 10 free calls per UTC day; the settlement rails and verification are free. Treat any unpaid x402 quote as the contract and verify it before signing. Never put a wallet key in a prompt, a tool argument or a repository.
+- Priced hosted agents give 10 free calls per UTC day; the settlement rails and verification are free. Past the free calls, pay by card (a Stripe Checkout link in the payment_required answer, or a monthly seat); x402 USDC on Base is also accepted. Treat any unpaid x402 quote as the contract and verify it before signing. Never put a wallet key in a prompt, a tool argument or a repository.
 - A deterministic result is reproducible, not certified as correct for a buyer's legal, tax or compliance purpose. Say so when relaying one.
 
 ## Start here

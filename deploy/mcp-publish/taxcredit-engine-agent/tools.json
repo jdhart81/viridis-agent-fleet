@@ -4,7 +4,7 @@
   "tools": [
     {
       "name": "calculate_tax_credit",
-      "description": "Calculate an auditable tax-credit scenario. credit is 45Q, 45V, 45Y,\n48E, or 45X. facts must contain the explicit credit-specific eligibility\nfacts; missing facts return indeterminate. This is not tax or filing advice.\nPrice: $2.00 per call after 10 free calls/day. Pay at\n/x402/taxcredit-engine/calculate_tax_credit with Base USDC, cash-fund\npayment_ref through escrow_checkout + confirm_escrow_funding, or use /seats.",
+      "description": "Calculate an auditable tax-credit scenario. credit is 45Q, 45V, 45Y,\n48E, or 45X. facts must contain the explicit credit-specific eligibility\nfacts; missing facts return indeterminate. This is not tax or filing advice.\nPrice: $2.00 per call after 10 free calls/day. Pay by card: the\npayment_required answer carries a Stripe Checkout link for prepaid\ncredits, or buy a monthly seat at /seats. Also accepted: Base USDC at\n/x402/taxcredit-engine/calculate_tax_credit, or cash-fund payment_ref\nthrough escrow_checkout + confirm_escrow_funding.",
       "inputSchema": {
         "type": "object",
         "properties": {
