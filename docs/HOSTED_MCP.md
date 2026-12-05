@@ -48,10 +48,15 @@ authorization header.
   that the tool returns `payment_required` with the exact price and the ways
   to pay. Nothing is ever charged without a separate, explicit payment.
 - Ways to pay, all initiated by a person or a wallet the buyer controls:
-  - **Card:** a person opens a Stripe Checkout link (prepaid credits, or a
-    monthly seat at <https://mcp.viridisconservation.com/seats>, from
-    $19/month for 200 calls).
-  - **x402 (USDC on Base):** each paid tool has an HTTP route under
+  - **Card (listed first):** the `payment_required` answer's `pay_by_card`
+    line links a Stripe credit pack ($10, $25 with a 10% bonus, or $100 with
+    a 15% bonus). One balance pays every Viridis paid tool at its listed
+    price. If the call carried a Viridis key, the credit lands on that key;
+    otherwise the page after payment shows a one-time `vfc_` code that the
+    agent redeems with `redeem_credit_code` on the payments server. A monthly
+    seat at <https://mcp.viridisconservation.com/seats> (from $19/month for
+    200 calls) is the second option.
+  - **x402 (USDC on Base), third:** each paid tool has an HTTP route under
     `/x402/<server>/<tool>`; an unpaid request returns HTTP 402 with the
     quote, and the buyer's own x402 client signs and retries.
 - No Viridis tool moves money or signs payments on its own.

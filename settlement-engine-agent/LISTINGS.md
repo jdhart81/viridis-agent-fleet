@@ -1,6 +1,6 @@
 # Directory listing copy — Viridis Settlement Engine
 
-Hosted: `https://mcp.viridisconservation.com/settlement-engine/mcp` (Streamable HTTP, no auth to connect; `compile_contract` and `settle_contract` $1.00 via x402/USDC on Base or fleet credits; everything else free). Self-host: `settlement-engine-agent/` in this repository. Support/contact for listings: the fleet's listed support address.
+Hosted: `https://mcp.viridisconservation.com/settlement-engine/mcp` (Streamable HTTP, no auth to connect; `compile_contract` and `settle_contract` $1.00 by card (fleet credits via Stripe Checkout, or a monthly seat) or via x402/USDC on Base; everything else free). Self-host: `settlement-engine-agent/` in this repository. Support/contact for listings: the fleet's listed support address.
 
 ## One line (≤ 120 chars)
 Settle outcome contracts on officially published data — what is already decided, what the remainder must do, recomputable.

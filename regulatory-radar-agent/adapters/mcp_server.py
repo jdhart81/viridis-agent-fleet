@@ -118,9 +118,12 @@ async def scan_regulations(
     and requirements.
 
     Returns regulations with urgency flags and effective dates. Price: $0.25
-    per call after 10 free calls/day. Pay at
-    /x402/regulatory-radar/scan_regulations with Base USDC, cash-fund payment_ref through
-    escrow_checkout + confirm_escrow_funding, or use /seats.
+    per call after 10 free calls/day. Pay by card: the
+    payment_required answer's pay_by_card line links a Stripe credit pack
+    ($10, $25 or $100; one balance pays every Viridis tool), or buy a
+    monthly seat at /seats. Also accepted: Base USDC at
+    /x402/regulatory-radar/scan_regulations, or cash-fund payment_ref through
+    escrow_checkout + confirm_escrow_funding.
 
     jurisdiction is one of eu, uk, us, california, ca (Canada), au, jp, sg,
     global. A US state or EU member state is read as us or eu and the response
