@@ -118,7 +118,7 @@ async def scan_regulations(
     and requirements.
 
     Returns regulations with urgency flags and effective dates. Price: $0.25
-    per call after 10 free calls/day. Pay by card: the
+    per call after 10 free calls/day (100/month). Pay by card: the
     payment_required answer's pay_by_card line links a Stripe credit pack
     ($10, $25 or $100; one balance pays every Viridis tool), or buy a
     monthly seat at /seats. Also accepted: Base USDC at

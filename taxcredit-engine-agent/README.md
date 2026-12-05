@@ -27,7 +27,7 @@ Tools: `calculate_tax_credit`, `list_rule_packs`, `get_rule_pack`,
 `verify_tax_credit_result`, and `describe_agent`.
 
 Hosted route: `https://mcp.viridisconservation.com/taxcredit-engine/mcp`.
-Pricing: 10 free calls per UTC day, then $2.00 per calculation through the
+Pricing: 10 free calls per UTC day (up to 100 per month), then $2.00 per calculation through the
 fleet payment-credit gate. Rule-pack reads and verification are always free.
 
 ## Test

@@ -162,7 +162,7 @@ Response (shortened):
 
 ## Pricing and authentication
 
-Read-only and verification tools are free. Paid tools include 10 free calls per caller per UTC day over MCP; after that a call returns `payment_required` with the exact price and ways to pay (card credits, a monthly seat, or x402 USDC on Base). Per-call prices shown above come from the live x402 catalog; a paid tool without one states its price in that `payment_required` answer. Nothing is charged without a separate, explicit payment. A call that cannot be attempted, or that determines nothing, is not charged. Details: [docs/HOSTED_MCP.md](../HOSTED_MCP.md#what-is-free-and-what-is-paid).
+Read-only and verification tools are free. Paid tools include 10 free calls per caller per UTC day (up to 100 per month) over MCP; after that a call returns `payment_required` with the exact price and ways to pay, card first (credit packs or monthly auto-refill), then a monthly seat, or x402 USDC on Base. Per-call prices shown above come from the live x402 catalog; a paid tool without one states its price in that `payment_required` answer. Nothing is charged without a separate, explicit payment. A call that cannot be attempted, or that determines nothing, is not charged. Details: [docs/HOSTED_MCP.md](../HOSTED_MCP.md#what-is-free-and-what-is-paid).
 
 ## Hosted service and this repository
 

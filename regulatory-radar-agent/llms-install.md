@@ -42,7 +42,7 @@ Then check that the server shows as connected and call `scan_regulations` with `
 
 ## Pricing
 
-`scan_regulations`, `assess_compliance`, `monitor_changes` and `build_evidence_pack` include 10 free calls per caller per UTC day over MCP, then $0.25 per call. `describe_agent` is free. Results are screening only, not legal advice.
+`scan_regulations`, `assess_compliance`, `monitor_changes` and `build_evidence_pack` include 10 free calls per caller per UTC day (up to 100 per month) over MCP, then $0.25 per call. `describe_agent` is free. Results are screening only, not legal advice.
 Nothing is charged without a separate, explicit payment by the caller (card
 checkout or the caller's own x402 wallet). See
 [docs/HOSTED_MCP.md](../docs/HOSTED_MCP.md).

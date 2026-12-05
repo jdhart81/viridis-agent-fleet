@@ -4,7 +4,7 @@
   "tools": [
     {
       "name": "calculate_inventory",
-      "description": "Calculate an auditable GHG inventory from explicit activity records.\nReturns per-line gas/CO2e results, Scope 1/2/3 and category rollups, dual\nScope 2 reporting, indeterminate lines, factor lineage, notary payload, and\nan offset-clearinghouse dry-run weave. This is calculation, not advice.\nPrice: $1.00 per call after 10 free calls/day. Pay by card: the\npayment_required answer's pay_by_card line links a Stripe credit pack\n($10, $25 or $100; one balance pays every Viridis tool), or buy a\nmonthly seat at /seats. Also accepted: Base USDC at\n/x402/ghg-ledger/calculate_inventory, or cash-fund payment_ref through\nescrow_checkout + confirm_escrow_funding.",
+      "description": "Calculate an auditable GHG inventory from explicit activity records.\nReturns per-line gas/CO2e results, Scope 1/2/3 and category rollups, dual\nScope 2 reporting, indeterminate lines, factor lineage, notary payload, and\nan offset-clearinghouse dry-run weave. This is calculation, not advice.\nPrice: $1.00 per call after 10 free calls/day (100/month). Pay by card: the\npayment_required answer's pay_by_card line links a Stripe credit pack\n($10, $25 or $100; one balance pays every Viridis tool), or buy a\nmonthly seat at /seats. Also accepted: Base USDC at\n/x402/ghg-ledger/calculate_inventory, or cash-fund payment_ref through\nescrow_checkout + confirm_escrow_funding.",
       "inputSchema": {
         "type": "object",
         "properties": {

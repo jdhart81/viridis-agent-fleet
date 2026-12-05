@@ -44,7 +44,7 @@ authorization header.
 ## What is free and what is paid
 
 - Read-only tools (descriptions, factor tables, verification, receipts) are free.
-- Paid tools include **10 free calls per caller per UTC day** over MCP. After
+- Paid tools include **10 free calls per caller per UTC day (up to 100 per month)** over MCP. After
   that the tool returns `payment_required` with the exact price and the ways
   to pay. Nothing is ever charged without a separate, explicit payment.
 - Ways to pay, all initiated by a person or a wallet the buyer controls:
@@ -53,9 +53,11 @@ authorization header.
     a 15% bonus). One balance pays every Viridis paid tool at its listed
     price. If the call carried a Viridis key, the credit lands on that key;
     otherwise the page after payment shows a one-time `vfc_` code that the
-    agent redeems with `redeem_credit_code` on the payments server. A monthly
-    seat at <https://mcp.viridisconservation.com/seats> (from $19/month for
-    200 calls) is the second option.
+    agent redeems with `redeem_credit_code` on the payments server. The same
+    answer lists monthly auto-refill ($10 a month, or $25 a month for $27.50
+    of credit), which tops the balance up every month until cancelled. A
+    monthly seat at <https://mcp.viridisconservation.com/seats> (from
+    $19/month for 200 calls) is the second option.
   - **x402 (USDC on Base), third:** each paid tool has an HTTP route under
     `/x402/<server>/<tool>`; an unpaid request returns HTTP 402 with the
     quote, and the buyer's own x402 client signs and retries.

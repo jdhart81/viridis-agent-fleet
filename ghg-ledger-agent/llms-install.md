@@ -42,7 +42,7 @@ Then check that the server shows as connected and call `calculate_inventory` wit
 
 ## Pricing
 
-`calculate_inventory` includes 10 free calls per caller per UTC day, then $1.00 per call. `classify_activity`, `list_factor_packs`, `get_factor_pack`, `verify_result` and `describe_agent` are free.
+`calculate_inventory` includes 10 free calls per caller per UTC day (up to 100 per month), then $1.00 per call. `classify_activity`, `list_factor_packs`, `get_factor_pack`, `verify_result` and `describe_agent` are free.
 Nothing is charged without a separate, explicit payment by the caller (card
 checkout or the caller's own x402 wallet). See
 [docs/HOSTED_MCP.md](../docs/HOSTED_MCP.md).
