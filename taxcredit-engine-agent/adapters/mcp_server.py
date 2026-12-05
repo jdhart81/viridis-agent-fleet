@@ -97,8 +97,9 @@ async def calculate_tax_credit(
     48E, or 45X. facts must contain the explicit credit-specific eligibility
     facts; missing facts return indeterminate. This is not tax or filing advice.
     Price: $2.00 per call after 10 free calls/day. Pay by card: the
-    payment_required answer carries a Stripe Checkout link for prepaid
-    credits, or buy a monthly seat at /seats. Also accepted: Base USDC at
+    payment_required answer's pay_by_card line links a Stripe credit pack
+    ($10, $25 or $100; one balance pays every Viridis tool), or buy a
+    monthly seat at /seats. Also accepted: Base USDC at
     /x402/taxcredit-engine/calculate_tax_credit, or cash-fund payment_ref
     through escrow_checkout + confirm_escrow_funding.
     If a call returns indeterminate, the response includes first_call_help.

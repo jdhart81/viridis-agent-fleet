@@ -280,7 +280,7 @@ class DisclosureCompilerCore:
             "framework_pack": {"version": PACK["pack_version"],
                                "sha256": FRAMEWORK_PACK_SHA256},
             "pricing": {"free_calls_per_day": 10,
-                        "pay_with": ["card: Stripe Checkout credit pack (link in payment_required)",
+                        "pay_with": ["card: Stripe credit pack $10/$25/$100 (pay_by_card link in payment_required)",
                                      "card: monthly seat at /seats",
                                      "x402: USDC on Base",
                                      "escrow: escrow_checkout + confirm_escrow_funding"],

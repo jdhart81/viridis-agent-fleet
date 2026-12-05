@@ -152,8 +152,9 @@ async def calculate_inventory(activities: _Activities = None,
     Scope 2 reporting, indeterminate lines, factor lineage, notary payload, and
     an offset-clearinghouse dry-run weave. This is calculation, not advice.
     Price: $1.00 per call after 10 free calls/day. Pay by card: the
-    payment_required answer carries a Stripe Checkout link for prepaid
-    credits, or buy a monthly seat at /seats. Also accepted: Base USDC at
+    payment_required answer's pay_by_card line links a Stripe credit pack
+    ($10, $25 or $100; one balance pays every Viridis tool), or buy a
+    monthly seat at /seats. Also accepted: Base USDC at
     /x402/ghg-ledger/calculate_inventory, or cash-fund payment_ref through
     escrow_checkout + confirm_escrow_funding.
     Each activity needs activity_type, quantity, unit, region and year (the

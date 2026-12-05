@@ -9,6 +9,8 @@ CF3 describe() pricing for the priced agents carries pay_with in the exact
     order card_checkout, seat, x402, escrow.
 CF4 Prices are unchanged: each docstring price equals the describe() price.
 CF5 llms.txt mentions card payment before x402.
+CF6 Rail-naming descriptions point at the gateway's pay_by_card field.
+CF7 docs/HOSTED_MCP.md lists card before x402 and names redeem_credit_code.
 """
 from __future__ import annotations
 
@@ -96,7 +98,8 @@ def test_cf3_describe_pay_with_order():
         assert len(pay_with) == 4, agent_dir
         for entry, prefix in zip(pay_with, EXPECTED_ORDER):
             assert entry.startswith(prefix), (agent_dir, pay_with)
-        assert "Checkout" in pay_with[0] and "/seats" in pay_with[1]
+        assert "credit pack" in pay_with[0] and "/seats" in pay_with[1]
+        assert "pay_by_card" in pay_with[0]
 
 
 def test_cf4_prices_unchanged():
@@ -113,6 +116,21 @@ def test_cf4_prices_unchanged():
             assert pricing["price_usd_per_call"] == price
         else:
             assert pricing["price_minor_per_compile"] == 200
+
+
+def test_cf6_wording_names_the_gateway_field():
+    """The gateway's 402 carries the card link in `pay_by_card` (PG28);
+    every rail-naming tool description points at that field."""
+    for name, doc in _priced_docstrings():
+        if any(r in doc for r in LATER_RAILS):
+            assert "pay_by_card" in doc, name
+
+
+def test_cf7_hosted_docs_card_first():
+    text = (ROOT / "docs" / "HOSTED_MCP.md").read_text()
+    card = text.find("**Card (listed first):**")
+    assert 0 < card < text.find("**x402 (USDC on Base)")
+    assert "redeem_credit_code" in text
 
 
 def test_cf5_llms_txt_card_first():

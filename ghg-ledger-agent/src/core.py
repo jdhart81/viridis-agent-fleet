@@ -458,7 +458,7 @@ class GHGLedgerCore:
                         "scope_2_dual_reporting": "location + market methods",
                         "audit_sha256": "content digest for notary"},
             "pricing": {"free_calls_per_day": 10, "price_usd_per_call": "1.00",
-                        "pay_with": ["card: Stripe Checkout credit pack (link in payment_required)",
+                        "pay_with": ["card: Stripe credit pack $10/$25/$100 (pay_by_card link in payment_required)",
                                      "card: monthly seat at /seats",
                                      "x402: USDC on Base",
                                      "escrow: escrow_checkout + confirm_escrow_funding"],
