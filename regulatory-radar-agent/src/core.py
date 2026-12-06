@@ -214,6 +214,31 @@ def build_info() -> dict:
             "source": "env:VIRIDIS_BUILD_SHA"}
 
 
+# VL1 (value loop 2026-12-06): price and pay discovery in describe_agent, card
+# first, matching the hosted gateway's live terms (docs/HOSTED_MCP.md). Text
+# only: the gateway, not this module, enforces price and free tier.
+PRICING = {
+    "price_usd_per_call": "0.25",
+    "currency": "USD",
+    "free_calls_per_day": 10,
+    "free_calls_per_month": 100,
+    "paid_tools": ["scan_regulations", "assess_compliance",
+                   "monitor_changes", "build_evidence_pack"],
+    "free_tools": ["describe_agent"],
+    "seat_only_tools": {"watch_changes": "included with a monthly seat"},
+    "pay_with": [
+        "card: Stripe credit pack $10/$25/$100 (pay_by_card link in payment_required)",
+        "card: monthly auto-refill ($10 or $25 a month) from the same payment_required answer",
+        "card: monthly seat at https://mcp.viridisconservation.com/seats "
+        "(Starter Seat $19/month, 200 calls, covers regulatory-radar, ghg-ledger, quantity-takeoff)",
+        "x402: USDC on Base at /x402/regulatory-radar/<tool>",
+        "escrow: escrow_checkout + confirm_escrow_funding",
+    ],
+    "how_to_pay": ("Call a paid tool past the free tier; the payment_required "
+                   "answer starts with 'Pay by card:' and links checkout."),
+}
+
+
 SCREENING_DISCLAIMER = (
     "Technology-assisted screening only, not legal advice; confirm "
     "applicability and deadlines with the cited authority or qualified counsel.")
@@ -767,6 +792,7 @@ class RegulatoryRadarCore:
                 "source_snapshots", "source_hashes", "change_diffs",
                 "delivery_receipt",
             ],
+            "pricing": deepcopy(PRICING),
         }
 
     async def scan_regulations(
@@ -2138,4 +2164,5 @@ class RegulatoryRadarCore:
                 "alert_level", "source_snapshots", "source_hashes",
                 "change_diffs", "delivery_receipt",
             ],
+            "pricing": deepcopy(PRICING),
         }
