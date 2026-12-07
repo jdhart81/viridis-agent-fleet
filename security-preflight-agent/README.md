@@ -252,6 +252,10 @@ HTTP route:
 1. Send the tool's JSON body without payment. You get **HTTP 402** with a
    standard `PAYMENT-REQUIRED` header (x402 v2) and a readable body showing
    the USD price, network, asset and recipient. Nothing is charged.
+   Exception: the first `security_preflight` assessment of each MCP server is
+   free over this HTTP route, so that first unpaid request returns **HTTP 200**
+   with the signed result and a `viridis_free_first` block instead. Later
+   requests for the same server get the 402 quote.
 2. If you accept the price, sign the advertised exact USDC authorization with
    your own wallet (any x402 v2 client, for example Coinbase's `x402` SDK) and
    retry with the `PAYMENT-SIGNATURE` header.
@@ -266,7 +270,8 @@ receive is always authoritative. Viridis never holds your keys; signing,
 funding and spending limits stay on your side.
 
 ```sh
-# Free: see the exact quote for the example above (no wallet needed)
+# Free: no wallet needed. A new server gets its free first result (HTTP 200);
+# after that the same request shows the exact 402 quote.
 curl -i -X POST https://mcp.viridis-security.com/x402/security-preflight/security_preflight \
   -H 'Content-Type: application/json' -d @request.json
 ```
@@ -276,7 +281,8 @@ pre-arranged buyers: they require a Viridis caller credential and a paid card
 order (`create_service_checkout`, offer `security-preflight-static-v1`).
 Without them the tool returns `fixed_order_required` or
 `caller_authorization_required` and nothing is charged. For self-serve use,
-take the x402 HTTP route.
+take the x402 HTTP route. The free first assessment applies only to that HTTP
+route, not to MCP `tools/call`.
 
 ## How the hosted endpoint relates to this repo
 

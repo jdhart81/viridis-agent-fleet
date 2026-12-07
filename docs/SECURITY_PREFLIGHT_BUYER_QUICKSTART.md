@@ -5,7 +5,7 @@
 Security Preflight checks the MCP manifest, tool schemas, policy and samples
 you supply. It does not fetch, execute or certify the deployed service.
 
-## 1. Prepare your inputs and inspect a free quote
+## 1. Prepare your inputs and run your free first assessment
 
 Use Python 3.10 or newer. From a fresh checkout:
 
@@ -22,14 +22,21 @@ you are authorized to submit. Do not include credentials. Then run:
 python3 scripts/viridis_preflight_buy.py --inputs inputs.json
 ```
 
-This loads no wallet and makes no payment. `QUOTE_READY` prints the exact
-Security resource, Base network, USDC asset, recipient and price. It is not
+This loads no wallet and makes no payment. The first assessment of each MCP
+server is free over plain HTTP, so the first run for a new server returns the
+result itself: `FREE_RESULT_SAVED` names a private local file and its receipt
+ID. Nothing is signed or paid.
+
+Later runs for the same server print `QUOTE_READY` with the exact Security
+resource, Base network, USDC asset, recipient and price. That is a quote, not
 an assessment result. List price is $1 USDC; an eligible introductory quote
-may be $0.01. The buyer-specific fresh quote governs.
+may be $0.01. The buyer-specific fresh quote governs. Calls through an MCP
+client are a separate paid route and are not part of the free first
+assessment.
 
 ## 2. Explicitly authorize one capped purchase
 
-Only continue if you intend to buy the assessment. Install the buyer SDK in
+Only continue if you intend to buy a repeat assessment. Install the buyer SDK in
 your own environment:
 
 ```sh
