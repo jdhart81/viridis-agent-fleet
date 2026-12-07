@@ -13,6 +13,7 @@ Usage:
         return {"status": "error", "error_type": "ValidationError", ...}
 """
 
+import json
 import logging
 from typing import Any, Dict, List, Optional
 
@@ -208,12 +209,29 @@ def _optional_revenue(data: Dict[str, Any], name: str):
 
 
 def _optional_entity_profile(profile):
-    """entity_profile for applicability gates (A6); every field optional."""
+    """entity_profile for applicability gates (A6); every field optional.
+
+    EP1 (2026-12-07): a JSON string holding one object is read as that
+    object, so an HTTP or A2A caller that encodes the nested object gets the
+    same answer as an MCP caller (the MCP layer already parses it). Lossless:
+    the parsed object passes every check below unchanged; any other string,
+    or JSON that is not an object, is refused as before, now with an example.
+    """
     if profile is None:
         return None
+    if isinstance(profile, str) and profile.strip()[:1] == "{":
+        try:
+            parsed = json.loads(profile)
+        except ValueError:
+            parsed = None
+        if isinstance(parsed, dict):
+            profile = parsed
     if not isinstance(profile, dict):
-        raise ValidationError("entity_profile", type(profile).__name__,
-                              "must be an object when provided")
+        raise ValidationError(
+            "entity_profile", type(profile).__name__,
+            "must be an object when provided, e.g. {\"entity_form\": "
+            "\"corporation\", \"formed_under_us_law\": true, "
+            "\"does_business_in_california\": true, \"exemption\": \"none\"}")
     unknown = sorted(set(profile) - set(ENTITY_PROFILE_FIELDS))
     if unknown:
         raise ValidationError("entity_profile", unknown,
