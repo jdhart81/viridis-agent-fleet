@@ -9,6 +9,9 @@ GH6  Unknown activity, region/year, or required data fails closed per line.
 GH7  Units must match or convert through the bundled deterministic table.
 GH8  Canonical inputs, factor lineage, and results form a reproducible audit hash.
 GH9  Line, category, scope, and grand totals conserve exactly or fail loud.
+GH10 Each scope total is re-added from its own lines, and the tonnes view is the
+     kg view divided by 1000, exactly. verify_result reports this check with a
+     citation of the Lean proof of the identity it rests on (P10.InventoryPartition).
 """
 
 from __future__ import annotations
@@ -22,7 +25,8 @@ import re
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from decimal import Decimal, InvalidOperation, ROUND_FLOOR, ROUND_HALF_UP
+from decimal import (Decimal, Inexact, InvalidOperation, ROUND_FLOOR, ROUND_HALF_UP,
+                     localcontext)
 from pathlib import Path
 from typing import Any, Optional
 
@@ -37,6 +41,38 @@ FACTOR_YEAR_POLICY = "latest_on_or_before"   # GH6 revised; options.factor_year_
 KG_QUANTUM = Decimal("0.001")
 GAS_QUANTUM = Decimal("0.000001")
 TONNE_QUANTUM = Decimal("0.000001")
+# GH10: the identity behind scope_sum_check, proven in Lean 4. Part (1) says an
+# inventory total equals the sum of its three scope totals for ANY assignment of
+# lines to scopes; part (4) says scaling every value by u scales the total by u
+# (u = 1/1000 for kg to tonnes). The proof covers the summing only, not any line.
+_P10_COMMIT = "fa90694b03df3d6bf04eaa4ae8c8bb73cece5115"
+SCOPE_SUM_PROOF = {
+    "statement_id": "P10.InventoryPartition",
+    "theorem": "Candidate.main : ViridisStatements.P10.InventoryPartition.Statement",
+    "parts_used": ["(1) scope partition", "(4) unit scaling (kg to tonnes)"],
+    "repo": "jdhart81/viridis-research",
+    "commit": _P10_COMMIT,
+    "statement_file": "runs/2026-12-08_P10/lean/P10.InventoryPartition/Statement.lean",
+    "statement_sha256": "84bb6f0fe49f2ebfa87e722c3627bdca2721ea5923e61e4965e0a2865f9931ff",
+    "proof_file": "runs/2026-12-08_P10/proofs/P10.InventoryPartition.lean",
+    "proof_sha256": "be3d1d0f1690c15ea539ce87ae8fc3c28b83860bf107ed44e49e0a9da333e2c9",
+    "axioms": ["Classical.choice", "Quot.sound", "propext"],
+    "lean_toolchain": "leanprover/lean4:v4.28.0",
+    "mathlib_rev": "8f9d9cff6bd728b17a24e163c9402775d9e6a365",
+    "url": ("https://github.com/jdhart81/viridis-research/tree/"
+            f"{_P10_COMMIT}/runs/2026-12-08_P10"),
+    "covers": ("the arithmetic only: the total equals the sum of the three scope "
+               "totals however lines are assigned to scopes, and dividing every "
+               "value by 1000 divides the total by 1000"),
+    "does_not_cover": ("any emission factor, activity amount, activity unit "
+                       "conversion or scope assignment"),
+}
+_SCOPE_KEYS = (("scope_1", "scope_1"), ("scope_2", "scope_2_location_based"),
+               ("scope_3", "scope_3"))
+_TONNE_KEYS = (("gross_scope_1", "scope_1"),
+               ("gross_scope_2_location_based", "scope_2_location_based"),
+               ("gross_scope_2_market_based", "scope_2_market_based"),
+               ("gross_scope_3", "scope_3"))
 _DERIVED_AUDIT_FIELDS = {
     # These fields depend on audit_sha256 and therefore cannot be inputs to the
     # same hash. verify_result deterministically rebuilds and compares them.
@@ -1321,6 +1357,10 @@ class GHGLedgerCore:
             "disclaimer": PACK["disclaimer"],
         }
         self.assert_conservation(result)
+        scope_check = self.scope_sum_check(result)               # GH10
+        if not scope_check["valid"]:
+            raise AssertionError("GH10 scope-sum drift: "
+                                 + (scope_check["error"] or _canonical(scope_check)))
         result["audit_sha256"] = _digest(result)
         inventory_id = "ghg-" + result["audit_sha256"][:24]
         result["notary_payload"] = self._notary_payload(
@@ -1437,6 +1477,111 @@ class GHGLedgerCore:
                 if Decimal(market_grand) != expected:
                     raise AssertionError("GH9 market-based grand-total drift")
 
+    @staticmethod
+    def scope_sum_check(result: dict) -> dict:
+        """GH10: re-add each scope total from its own determinate lines.
+
+        Every line is rounded to 0.001 kg CO2e (ROUND_HALF_UP) before it is
+        summed, and the sums are exact, so the identity must hold with zero
+        tolerance. Never raises: a malformed result reads as valid=False."""
+        check = {
+            "valid": False,
+            "identity": ("grand_total = scope_1 + scope_2_location_based + scope_3, "
+                         "each scope total = the sum of its determinate lines, "
+                         "and tonnes = kg / 1000"),
+            "rounding": {"line_precision_kg_co2e": str(KG_QUANTUM),
+                         "line_rounding": "ROUND_HALF_UP",
+                         "sum_tolerance_kg_co2e": "0"},
+            "scopes": {}, "grand_total": None, "market_based": None,
+            "tonnes": None, "error": None,
+            "proof": deepcopy(SCOPE_SUM_PROOF),
+        }
+        try:
+            with localcontext() as ctx:
+                ctx.prec = 200
+                ctx.traps[Inexact] = True        # any rounding in a sum is a failure
+                lines = [line for line in result["line_items"]
+                         if line.get("status") == "determinate"]
+                reported = result["scope_totals_kg_co2e"]
+                ok = True
+                sums = {}
+                for scope, key in _SCOPE_KEYS:
+                    own = [line for line in lines
+                           if line["classification"]["scope"] == scope]
+                    total = sum((Decimal(line["kg_co2e"]) for line in own), Decimal("0"))
+                    matches = total == Decimal(reported[key])
+                    ok = ok and matches
+                    sums[key] = total
+                    check["scopes"][key] = {"reported": reported[key],
+                                            "sum_of_lines": format(total, "f"),
+                                            "line_count": len(own), "matches": matches}
+                outside = [line.get("id") for line in lines
+                           if line["classification"]["scope"]
+                           not in {scope for scope, _ in _SCOPE_KEYS}]
+                if outside:                      # a line no scope total counts
+                    ok = False
+                    check["lines_outside_scopes"] = outside
+                scope_sum = sum(sums.values(), Decimal("0"))
+                grand = result["grand_total"]["kg_co2e"]
+                grand_matches = scope_sum == Decimal(grand)
+                ok = ok and grand_matches
+                check["grand_total"] = {"reported": grand,
+                                        "sum_of_scopes": format(scope_sum, "f"),
+                                        "matches": grand_matches}
+
+                dual = result["scope_2_dual_reporting"]
+                if dual["market_based_status"] in {"complete", "not_applicable"}:
+                    market_lines = sum(
+                        (Decimal(line["scope_2"]["market_based_kg_co2e"])
+                         for line in lines
+                         if line["classification"]["scope"] == "scope_2"),
+                        Decimal("0"))
+                    market_scope = Decimal(reported["scope_2_market_based"] or "0")
+                    market_sum = sums["scope_1"] + market_scope + sums["scope_3"]
+                    market_grand = result["grand_total"]["market_based_kg_co2e"]
+                    market_ok = (market_lines == market_scope
+                                 and market_grand is not None
+                                 and market_sum == Decimal(market_grand))
+                    ok = ok and market_ok
+                    check["market_based"] = {
+                        "checked": True, "reported": market_grand,
+                        "sum_of_scopes": format(market_sum, "f"),
+                        "scope_2_sum_of_lines": format(market_lines, "f"),
+                        "matches": market_ok}
+                else:
+                    check["market_based"] = {
+                        "checked": False,
+                        "reason": "market-based Scope 2 is indeterminate for this result"}
+
+                esrs = result.get("esrs_e1")
+                if isinstance(esrs, dict):
+                    thousand = Decimal("1000")
+                    pairs = [(t_key, reported[kg_key]) for t_key, kg_key in _TONNE_KEYS]
+                    pairs.append(("total_location_based", grand))
+                    pairs.append(("total_market_based",
+                                  result["grand_total"]["market_based_kg_co2e"]))
+                    mismatched = [t_key for t_key, kg in pairs
+                                  if (esrs.get(t_key) is None) != (kg is None)
+                                  or (kg is not None
+                                      and Decimal(esrs[t_key]) * thousand != Decimal(kg))]
+                    tonne_sum = sum((Decimal(esrs[t_key]) for t_key, _ in
+                                     (_TONNE_KEYS[0], _TONNE_KEYS[1], _TONNE_KEYS[3])),
+                                    Decimal("0"))
+                    if tonne_sum != Decimal(esrs["total_location_based"]):
+                        mismatched.append("total_location_based_vs_scopes")
+                    ok = ok and not mismatched
+                    check["tonnes"] = {"checked": True, "matches": not mismatched,
+                                       "mismatched": mismatched}
+                else:
+                    check["tonnes"] = {"checked": False,
+                                       "reason": "result carries no esrs_e1 tonnes view"}
+                check["valid"] = ok
+        except (KeyError, TypeError, AttributeError, ValueError,
+                InvalidOperation) as exc:
+            check["valid"] = False
+            check["error"] = f"{type(exc).__name__}: {exc}"
+        return check
+
     def verify_result(self, result: dict) -> dict:
         # V1: accept the full tool envelope {"status": "ok", "data": {...}} as
         # returned by calculate_inventory, not only the inner data object.
@@ -1471,9 +1616,11 @@ class GHGLedgerCore:
             offset_weave_valid = False
             offset_error = str(exc)
         derived_payloads_valid = notary_payload_valid and offset_weave_valid
+        scope_check = self.scope_sum_check(result)               # GH10
         return {
             "valid": (bool(supplied) and supplied == computed
-                      and conservation_valid and derived_payloads_valid),
+                      and conservation_valid and derived_payloads_valid
+                      and scope_check["valid"]),
             "audit_hash_valid": bool(supplied) and supplied == computed,
             "conservation_valid": conservation_valid,
             "conservation_error": conservation_error,
@@ -1486,6 +1633,7 @@ class GHGLedgerCore:
             "factor_pack_current": (result.get("factor_pack", {}).get("sha256")
                                     == FACTOR_PACK_SHA256),
             "current_factor_pack_sha256": FACTOR_PACK_SHA256,
+            "scope_sum_check": scope_check,
         }
 
 
