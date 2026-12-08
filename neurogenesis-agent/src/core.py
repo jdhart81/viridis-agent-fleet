@@ -66,6 +66,7 @@ import secrets
 import json
 import logging
 import math
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
@@ -79,6 +80,36 @@ from src.vg.genome import AgentGenome
 from src.vg.thermo import landauer_energy_per_bit
 
 logger = logging.getLogger(__name__)
+
+# VL2 (value loop 2026-12-08): price and pay discovery in describe_agent,
+# card first, matching the hosted gateway's live terms (payment_gate
+# PRICE_MINOR["neurogenesis"] = 25, 10 free calls/day, 100/month). Text only:
+# the gateway, not this module, enforces price and free tier. No seat plan
+# covers neurogenesis today, and it has no one-shot /x402 HTTP route (it is a
+# stateful lifecycle), so neither is offered here.
+PRICING = {
+    "price_usd_per_call": "0.25",
+    "currency": "USD",
+    "free_calls_per_day": 10,
+    "free_calls_per_month": 100,
+    "paid_tools": ["create_agent", "submit_evaluation", "import_state",
+                   "delete_agent", "register_compute_profile", "route_task",
+                   "record_route_outcome"],
+    "free_tools": ["list_agents", "get_agent", "best_next_steps", "get_ledger",
+                   "export_state", "compute_efficiency_report",
+                   "describe_agent"],
+    "pay_with": [
+        "card: Stripe credit pack $10/$25/$100 (pay_by_card link in "
+        "payment_required; $10 covers 40 neurogenesis calls, one balance "
+        "pays every Viridis tool)",
+        "card: monthly auto-refill ($10 or $25 a month) from the same "
+        "payment_required answer",
+        "x402: USDC on Base, when the payment_required answer lists it",
+        "escrow: escrow_checkout + confirm_escrow_funding",
+    ],
+    "how_to_pay": ("Call a paid tool past the free tier; the payment_required "
+                   "answer starts with 'Pay by card:' and links checkout."),
+}
 
 MAX_AGENTS = 200          # bounded state (PG18 table-bound idiom)
 
@@ -734,6 +765,7 @@ class NeurogenesisCore(AgentCore):
             "outputs": {"agent_id": "str", "nodes": "int", "edges": "int",
                         "ledger_events": "int", "decision_sha256": "str?",
                         "outcome_sha256": "str?"},
+            "pricing": deepcopy(PRICING),
         }
 
 
