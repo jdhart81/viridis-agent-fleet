@@ -47,11 +47,26 @@ payment options and how the hosted service relates to this repo:
 | `classify_activity` | free | `activity` | Suggested scope / Scope 3 category from the bundled map |
 | `list_factor_packs` | free, read-only | none | Pack version/digest, regions, years, activity types |
 | `get_factor_pack` | free, read-only | `region`, `year` | Factors, GWP values, sources, pack SHA |
-| `verify_result` | free, read-only | `result_json` | Recomputed audit hash and conservation checks |
+| `verify_result` | free, read-only | `result_json` | Recomputed audit hash, conservation checks and `scope_sum_check` (cites a Lean proof) |
 | `describe_agent` | free, read-only | none | Capabilities, version, pricing |
 Pricing: 10 free inventory calculations per UTC day, then $1.00 each through
 the fleet payment-credit gate. Classification, factor reads, and verification
 remain free.
+
+## Scope-sum check (proof-backed)
+
+`verify_result` returns `scope_sum_check`: each Scope 1, 2 (location- and, when
+complete, market-based) and 3 total re-added from its own determinate lines, the
+grand total re-added from the scopes, and the ESRS E1 tonnes checked as kg / 1000.
+Lines are rounded to 0.001 kg CO2e (ROUND_HALF_UP) before summing and the sums are
+exact, so the tolerance is zero. `calculate_inventory` runs the same check on every
+result and fails loud if it ever drifts; its output and audit hash are unchanged.
+
+The identity the check tests is proven in Lean 4 as `P10.InventoryPartition`
+(parts 1 and 4: scope partition and unit scaling), in
+[jdhart81/viridis-research `runs/2026-12-08_P10`](https://github.com/jdhart81/viridis-research/tree/fa90694b03df3d6bf04eaa4ae8c8bb73cece5115/runs/2026-12-08_P10)
+at commit `fa90694`. The proof covers the arithmetic only. It certifies no emission
+factor, activity amount, activity unit conversion or scope assignment.
 
 ## Test
 
