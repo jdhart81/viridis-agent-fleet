@@ -84,7 +84,14 @@ try:
             description=("The measurements, each as {value, unit}. get_assembly names "
                          "the dimensions an assembly needs."))
 
-    _Items = Union[List[TakeoffItem], TakeoffItem, str, None]
+    # RQ1: the one input the tool cannot work without says so in the schema.
+    # It stays out of "required" (FH3) so a call without it still reaches the
+    # engine and gets first_call_help instead of a client-side schema error.
+    _Items = _arg(Union[List[TakeoffItem], TakeoffItem, str, None],
+                  "Required: the takeoff items to calculate, as an array of objects, "
+                  "each with assembly, unit_system and dimensions. Send them under "
+                  "this name; arguments under any other name are not read, and "
+                  "without items nothing is computed.")
 except ImportError:  # pragma: no cover - stdlib shim
     _Items = Any
 
