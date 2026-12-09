@@ -110,7 +110,17 @@ try:
                                "per flight), medium (300 to 2300 miles) or long (2300 "
                                "miles and over). Send one line per haul."))
 
-    _Activities = Union[List[Activity], Activity, str, None]
+    from typing import Annotated
+    # RQ1: the one input the tool cannot work without says so in the schema.
+    # It stays out of "required" (FH3) so a call without it still reaches the
+    # engine and gets first_call_help instead of a client-side schema error.
+    _Activities = Annotated[
+        Union[List[Activity], Activity, str, None],
+        Field(description=("Required: the activity records to calculate, as an array "
+                           "of objects, each with activity_type, quantity, unit, region "
+                           "and year. Send them under this name; arguments under any "
+                           "other name are not read, and without activities nothing "
+                           "is computed."))]
 except ImportError:  # pragma: no cover - stdlib shim
     Activity = None
     _Activities = Any

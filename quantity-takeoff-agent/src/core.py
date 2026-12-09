@@ -302,6 +302,14 @@ class QuantityTakeoffCore:
             if action == "calculate_takeoff":
                 items = input_data.get("items")
                 options = input_data.get("options", {})
+                if items is None:
+                    # RQ2: say the argument is missing, and that data sent under
+                    # another name is not read (the SDK drops unknown names).
+                    raise ValidationError(
+                        "missing required argument 'items': send an array of takeoff "
+                        "items, each with assembly, unit_system and dimensions; "
+                        "arguments under any other name are not read",
+                        "items", None, "array")
                 if not isinstance(items, list):
                     raise ValidationError("'items' must be an array", "items", items,
                                           "array")

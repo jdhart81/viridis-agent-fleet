@@ -560,6 +560,14 @@ class GHGLedgerCore:
                 options = input_data.get("options", {})
                 if options is None:
                     options = {}
+                if activities is None:
+                    # RQ2: say the argument is missing, and that data sent under
+                    # another name is not read (the SDK drops unknown names).
+                    raise ValidationError(
+                        "missing required argument 'activities': send an array of "
+                        "activity records, each with activity_type, quantity, unit, "
+                        "region and year; arguments under any other name are not read",
+                        "activities", None, "array")
                 if not isinstance(activities, list):
                     raise ValidationError("'activities' must be an array", "activities",
                                           activities, "array")
