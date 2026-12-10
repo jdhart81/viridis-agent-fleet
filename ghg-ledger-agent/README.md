@@ -23,6 +23,21 @@ payload, and an integer-gram offset-clearinghouse dry-run weave.
 This engine calculates supplied data; it does not provide accounting,
 assurance, filing, lifecycle-analysis, legal, or regulatory advice.
 
+## First call
+
+`calculate_inventory` with complete arguments, ready to send to the hosted
+route below (the first 10 calls per day are free, no key):
+
+```json
+{"activities": [{"id": "office-electricity", "activity_type": "purchased_electricity", "quantity": "12000", "unit": "kWh", "region": "US-CAMX", "year": 2025}]}
+```
+
+It returns one determinate Scope 2 line of `2340.809` kg CO2e
+(location-based, eGRID2023 `US-CAMX` factor). Every activity needs
+`activity_type`, `quantity`, `unit`, `region` and `year`; a call without
+`activities` computes nothing. The curl form and a full response are under
+[Worked example](#worked-example-copy-paste).
+
 ## MCP
 
 ```bash
