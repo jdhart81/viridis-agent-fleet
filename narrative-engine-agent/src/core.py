@@ -18,6 +18,7 @@ N6  process() is total: every dict input returns a dict with a "status" key.
 """
 
 import logging
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Dict, List, Optional, Any
@@ -391,6 +392,33 @@ class NarrativeQualityScorer:
                 score += 0.25
 
         return min(score, 1.0)
+
+
+# VL3 (value loop 2026-12-10): price and pay discovery in describe_agent,
+# card first, matching the hosted gateway's live terms (payment_gate
+# PRICE_MINOR["narrative-engine"] = 50, 10 free calls/day, 100/month). Text
+# only: the gateway, not this module, enforces price and free tier. No seat
+# plan covers narrative-engine and it has no /x402 HTTP route today, so
+# neither is offered here.
+PRICING = {
+    "price_usd_per_call": "0.50",
+    "currency": "USD",
+    "free_calls_per_day": 10,
+    "free_calls_per_month": 100,
+    "paid_tools": ["translate_narrative"],
+    "free_tools": ["describe_agent"],
+    "pay_with": [
+        "card: Stripe credit pack $10/$25/$100 (pay_by_card link in "
+        "payment_required; $10 covers 20 narrative-engine calls, one balance "
+        "pays every Viridis tool)",
+        "card: monthly auto-refill ($10 or $25 a month) from the same "
+        "payment_required answer",
+        "x402: USDC on Base, when the payment_required answer lists it",
+        "escrow: escrow_checkout + confirm_escrow_funding",
+    ],
+    "how_to_pay": ("Call a paid tool past the free tier; the payment_required "
+                   "answer starts with 'Pay by card:' and links checkout."),
+}
 
 
 class NarrativeEngineCore:
@@ -1080,6 +1108,7 @@ NEXT STEPS
             ],
             "inputs": ["agent_output", "audience_type", "format", "key_message"],
             "outputs": ["investor_deck_content", "policy_brief", "grant_proposal", "press_release", "executive_summary"],
+            "pricing": deepcopy(PRICING),
         }
 
     async def process(self, input_data: dict) -> dict:
