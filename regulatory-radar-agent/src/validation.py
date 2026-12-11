@@ -160,10 +160,14 @@ def _combined(value: Any) -> Optional[str]:
     if len(parts) < 2:
         return None
     names = [_plain(p) for p in parts]
-    # "CA" beside California, or in the address form "CA, USA", is the
-    # state's abbreviation, not Canada.
+    # A literal "CA" beside California, or in the address form "CA, USA", is
+    # the state's abbreviation. Canada named any other way ("Canada", "CAN")
+    # stays Canada, so "Canada, United States" is refused, not read as
+    # California (J3a).
+    literal_ca = [p.strip() == "ca" for p in parts]
     if "california" in names or names == ["ca", "us"]:
-        names = ["california" if n == "ca" else n for n in names]
+        names = ["california" if n == "ca" and lit else n
+                 for n, lit in zip(names, literal_ca)]
     specific = [n for n in names if n == "california" or n in JURISDICTION_WITHIN]
     target = specific[0] if specific else names[0]
     for n in names:
