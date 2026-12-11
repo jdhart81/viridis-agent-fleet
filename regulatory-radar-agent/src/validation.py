@@ -15,6 +15,7 @@ Usage:
 
 import json
 import logging
+import re
 from typing import Any, Dict, List, Optional
 
 # Bound at import time on purpose: the MCP gateway evicts every `src*`
@@ -122,22 +123,105 @@ class ValidationWarning:
         return f"ValidationWarning({self.field}: {self.original} → {self.adjusted}, {self.reason})"
 
 
+# J3: lossless spellings that are not a single alias entry.
+JURISDICTION_ALIASES.update({
+    "eu27": "eu", "eu-27": "eu", "eu 27": "eu",
+    "us federal": "us", "federal us": "us", "us-federal": "us",
+    "gbr": "uk", "can": "ca", "aus": "au", "jpn": "jp", "sgp": "sg",
+})
+# J3: words that only frame a place name ("the UK", "State of California").
+_FRAME_PREFIXES = ("the ", "state of ", "commonwealth of ")
+# J3: separators between a place and its qualifier, or between several places.
+_PARTS = re.compile(r"\s*(?:,|;|/|\s-\s|&|\band\b|\(|\))\s*")
+
+
+def _plain(value: Any) -> str:
+    text = " ".join(str(value).strip().lower().split())
+    for prefix in _FRAME_PREFIXES:
+        if text.startswith(prefix) and len(text) > len(prefix):
+            text = text[len(prefix):]
+            break
+    # "u.k." / "e.u." -> "uk" / "eu"; dotted forms already listed stay as is
+    if text not in JURISDICTION_ALIASES and re.fullmatch(r"(?:[a-z]\.){2,3}", text):
+        text = text.replace(".", "")
+    return JURISDICTION_ALIASES.get(text, text)
+
+
+def _covering(name: str) -> str:
+    return JURISDICTION_WITHIN.get(name, name)
+
+
+def _combined(value: Any) -> Optional[str]:
+    """J3: a place written with its qualifier ("California, USA", "CA
+    (California)", "Texas, US", "Germany (EU)") reads as the place when every
+    part agrees with it. Returns None when the text has one part, or when the
+    parts do not agree (then the call is refused, never guessed)."""
+    parts = [p for p in _PARTS.split(" ".join(str(value).strip().lower().split())) if p]
+    if len(parts) < 2:
+        return None
+    names = [_plain(p) for p in parts]
+    # "CA" beside California, or in the address form "CA, USA", is the
+    # state's abbreviation, not Canada.
+    if "california" in names or names == ["ca", "us"]:
+        names = ["california" if n == "ca" else n for n in names]
+    specific = [n for n in names if n == "california" or n in JURISDICTION_WITHIN]
+    target = specific[0] if specific else names[0]
+    for n in names:
+        if n == target:
+            continue
+        if target == "california" and n == "us":
+            continue
+        if _covering(target) == n:
+            continue
+        return None
+    return target
+
+
+def jurisdictions_named(value: Any) -> List[str]:
+    """J3: the distinct covered jurisdictions a text names, for the refusal
+    message when one call names several ("US, EU")."""
+    parts = [p for p in _PARTS.split(" ".join(str(value).strip().lower().split())) if p]
+    found = []
+    for p in parts:
+        name = _covering(_plain(p))
+        if name in VALID_JURISDICTIONS and name not in found:
+            found.append(name)
+    return found
+
+
+def _resolved(value: Any) -> str:
+    name = _plain(value)
+    if name in VALID_JURISDICTIONS or name in JURISDICTION_WITHIN:
+        return name
+    combined = _combined(value)
+    return combined if combined is not None else name
+
+
 def normalize_jurisdiction(value: Any) -> str:
     """Return the canonical jurisdiction value; ``ca`` remains Canada."""
-    normalized = " ".join(str(value).strip().lower().split())
-    normalized = JURISDICTION_ALIASES.get(normalized, normalized)
-    return JURISDICTION_WITHIN.get(normalized, normalized)
+    return _covering(_resolved(value))
 
 
 def jurisdiction_reading(value: Any) -> Optional[Dict[str, str]]:
     """J2: how a place name was read, when it is not itself a covered jurisdiction."""
-    given = " ".join(str(value).strip().lower().split())
-    given = JURISDICTION_ALIASES.get(given, given)
-    parent = JURISDICTION_WITHIN.get(given)
+    parent = JURISDICTION_WITHIN.get(_resolved(value))
     if parent is None:
         return None
     return {"given": str(value).strip(), "read_as": parent,
             "note": _WITHIN_NOTE[parent]}
+
+
+def refuse_jurisdiction(given: Any, normalized: str) -> "ValidationError":
+    """The refusal for a jurisdiction that is not read; J3 names the
+    jurisdictions when one call asks for several."""
+    several = jurisdictions_named(given)
+    if len(several) > 1:
+        return ValidationError(
+            "jurisdiction", normalized,
+            f"one jurisdiction per call: call once for each of {several}")
+    return ValidationError(
+        "jurisdiction", normalized,
+        f"must be one of: {sorted(VALID_JURISDICTIONS)}")
 
 
 def normalize_sector(value: Any) -> str:
@@ -164,12 +248,10 @@ def validate_scan_input(data: dict) -> Dict[str, Any]:
     jurisdiction = data.get("jurisdiction", "")
     if not jurisdiction:
         raise ValidationError("jurisdiction", jurisdiction, "is required for regulatory scan")
+    given = jurisdiction
     jurisdiction = normalize_jurisdiction(jurisdiction)
     if jurisdiction not in VALID_JURISDICTIONS:
-        raise ValidationError(
-            "jurisdiction", jurisdiction,
-            f"must be one of: {sorted(VALID_JURISDICTIONS)}"
-        )
+        raise refuse_jurisdiction(given, jurisdiction)
 
     # Sector — optional but must be valid
     sector = data.get("sector")
@@ -280,12 +362,10 @@ def validate_compliance_assessment_input(data: dict) -> Dict[str, Any]:
     jurisdiction = data.get("jurisdiction", "")
     if not jurisdiction:
         raise ValidationError("jurisdiction", jurisdiction, "is required")
+    given = jurisdiction
     jurisdiction = normalize_jurisdiction(jurisdiction)
     if jurisdiction not in VALID_JURISDICTIONS:
-        raise ValidationError(
-            "jurisdiction", jurisdiction,
-            f"must be one of: {sorted(VALID_JURISDICTIONS)}"
-        )
+        raise refuse_jurisdiction(given, jurisdiction)
 
     # Sector — required for assessment
     sector = data.get("sector", "")
@@ -372,12 +452,10 @@ def validate_monitor_changes_input(data: dict) -> Dict[str, Any]:
             "jurisdiction", jurisdiction,
             "is required for change monitoring"
         )
+    given = jurisdiction
     jurisdiction = normalize_jurisdiction(jurisdiction)
     if jurisdiction not in VALID_JURISDICTIONS:
-        raise ValidationError(
-            "jurisdiction", jurisdiction,
-            f"must be one of: {sorted(VALID_JURISDICTIONS)}"
-        )
+        raise refuse_jurisdiction(given, jurisdiction)
 
     # topics — optional list of strings
     topics_raw = data.get("topics")
