@@ -23,6 +23,9 @@ INVARIANTS (verified in test_starters.py):
   S3. Every prompt and instruction names only tools that exist on that
       server, or on a named sibling server for a cross-server chain.
   S4. Texts claim nothing that was not tested: free calls per day, coverage,
+      which tools are not part of the free calls (2026-12-11: Radar's
+      watch_changes is seat-only on the hosted server, so the instructions
+      and the what-changed prompt now say so and name monitor_changes),
       and "a screening / a draft for review, not a determination / filing".
       No price, payment instruction or promotional wording is in any prompt.
   S5. Without the ``mcp`` SDK (stdlib smoke shim) it is a no-op that returns
@@ -65,10 +68,11 @@ INSTRUCTIONS: Dict[str, str] = {
         "for example California SB 253 and SB 261, SEC climate rules, EU CSRD and "
         "ESRS, ISSB and TNFD, across eu, uk, us, california, ca (Canada), au, jp, sg "
         "and global. scan_regulations lists rules with effective dates, urgency and "
-        "source links; assess_compliance checks one company; watch_changes reports "
-        "text changes on official regulator pages since the cursor from the last "
-        "answer, so call it again later with that cursor to see only what is new. "
-        + FREE_LINE + " Results are a screening with sources, not a legal "
+        "source links; assess_compliance checks one company; monitor_changes lists "
+        "upcoming effective dates and deadlines. " + FREE_LINE + " watch_changes, "
+        "which reports text changes on official regulator pages since the cursor "
+        "from the last answer, is for subscribers and is not part of the free "
+        "calls; without a subscription, use monitor_changes." + " Results are a screening with sources, not a legal "
         "determination of whether a company is covered."
     ),
     "disclosure-compiler": (
@@ -137,7 +141,10 @@ def _what_changed(jurisdiction: str, cursor: str = "") -> str:
         f"since={since}. Tell me which official pages changed, when the change "
         "was detected and a one-line summary of each diff, then give me the "
         "cursor from the answer so I can ask again next time and see only "
-        "what is new."
+        "what is new. If watch_changes answers that it is not included for me, "
+        f"use monitor_changes for {jurisdiction} instead, list the upcoming "
+        "effective dates and deadlines with their sources, and tell me that the "
+        "page-change log needs a subscription."
     )
 
 
@@ -188,7 +195,7 @@ PROMPTS: Dict[str, List[PromptSpec]] = {
         "description": "Changes on official regulator pages since your last check; "
                        "keep the cursor to ask again later.",
         "fn": _what_changed,
-        "tools": ["watch_changes"],
+        "tools": ["watch_changes", "monitor_changes"],
     }],
     "disclosure-compiler": [{
         "name": "sb253_first_draft",

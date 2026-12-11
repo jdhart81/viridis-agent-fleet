@@ -159,7 +159,9 @@ async def assess_compliance(company_name: str, sector: str, jurisdiction: str,
     (none|tax_exempt_nonprofit|insurance|government_majority_owned|
     wholesale_electricity_only|payroll_only). Missing inputs list it under
     applicability_unconfirmed and the level is "undetermined", never
-    "compliant". Screening only, not legal advice."""
+    "compliant". Screening only, not legal advice.
+
+    Example arguments: {"company_name": "Acme Energy", "sector": "energy", "jurisdiction": "california", "annual_revenue_usd": 1500000000, "prior_year_revenue_usd": 1200000000, "entity_profile": {"entity_form": "corporation", "formed_under_us_law": true, "does_business_in_california": true, "exemption": "none"}}"""
     return await _run({"action": "assess", "company_name": company_name, "sector": sector,
                  "jurisdiction": jurisdiction, "disclosures": disclosures or [],
                  **({"annual_revenue_usd": annual_revenue_usd}
@@ -182,7 +184,9 @@ async def monitor_changes(jurisdiction: Optional[str] = None, since_days: int = 
 
     `since_days` controls both recently effective dates behind today and
     effective/deadline dates ahead of today. This is a source-linked watch
-    over the curated Viridis dataset, not a live external regulatory feed."""
+    over the curated Viridis dataset, not a live external regulatory feed.
+
+    Example arguments: {"jurisdiction": "california"}"""
     return await _run({"action": "monitor_changes", "jurisdiction": jurisdiction,
                  "lookback_days": since_days, "topics": topics or [],
                  **({"payment_ref": payment_ref} if payment_ref else {}),
@@ -208,6 +212,11 @@ async def watch_changes(jurisdiction: Optional[str] = None,
     they were last retrieved, plus the curated deadline calendar. Sources are
     re-retrieved when the last sweep is older than `max_age_hours`. A change
     is a text difference on an official page, not a legal determination.
+
+    On the hosted server this tool comes with a monthly seat ($19 Starter
+    Seat at /seats): it is not part of the free calls and is not sold per
+    call. Without a seat, monitor_changes lists the curated effective dates
+    and deadlines on the free calls. Self-hosted, it runs without a seat.
 
     Example arguments: {"jurisdiction": "california", "since": 0}"""
     return await _run({"action": "watch_changes",
@@ -267,6 +276,13 @@ except ImportError:  # loaded without the fleet root on sys.path, as the gateway
         def flag_error_results(server):
             return 0
 flag_error_results(mcp)
+
+try:  # documented "Example arguments" also go in the input schema (X1-X6)
+    from fleet_utils.schema_examples import attach_documented_examples
+except ImportError:  # pragma: no cover - adapter copied without fleet_utils
+    def attach_documented_examples(server):
+        return 0
+attach_documented_examples(mcp)
 
 try:  # first-call starters: "use this server when" instructions + MCP prompts
     from fleet_utils.starters import apply_starters

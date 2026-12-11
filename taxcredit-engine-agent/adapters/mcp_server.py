@@ -155,6 +155,13 @@ except ImportError:  # loaded without the fleet root on sys.path, as the gateway
             return 0
 flag_error_results(mcp)
 
+try:  # documented "Example arguments" also go in the input schema (X1-X6)
+    from fleet_utils.schema_examples import attach_documented_examples
+except ImportError:  # pragma: no cover - adapter copied without fleet_utils
+    def attach_documented_examples(server):
+        return 0
+attach_documented_examples(mcp)
+
 
 if __name__ == "__main__":
     if "--serve" in sys.argv:
