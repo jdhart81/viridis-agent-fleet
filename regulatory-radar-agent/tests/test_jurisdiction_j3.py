@@ -110,3 +110,14 @@ def test_assess_and_monitor_read_the_same_way():
     assert run("monitor_changes", jurisdiction="California, USA")["status"] != "error"
     got = run("monitor_changes", jurisdiction="US, EU")
     assert got["status"] == "error" and "one jurisdiction per call" in got["message"]
+
+
+@pytest.mark.parametrize("given,named", [
+    ("Canada, United States", ["ca", "us"]), ("CAN, USA", ["ca", "us"]),
+    ("Canada (California)", ["ca", "california"]),
+])
+def test_j3a_canada_named_explicitly_is_never_read_as_california(given, named):
+    assert normalize_jurisdiction(given) != "california"
+    got = run(jurisdiction=given)
+    assert got["status"] == "error"
+    assert f"one jurisdiction per call: call once for each of {named}" in got["message"]
