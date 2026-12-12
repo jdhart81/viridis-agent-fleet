@@ -23,6 +23,21 @@ professional-estimator certification, engineering design, or verification of
 field conditions or drawing completeness. Confirm project-specific waste,
 laps, cuts, accessories, packaging, and supplier minimums before procurement.
 
+## First call
+
+`calculate_takeoff` with complete arguments, ready to send to the hosted
+route below (the first 10 calls per day are free, no key):
+
+```json
+{"items": [{"id": "slab-1", "assembly": "concrete_slab", "unit_system": "imperial", "dimensions": {"length": {"value": "20", "unit": "ft"}, "width": {"value": "30", "unit": "ft"}, "thickness": {"value": "4", "unit": "in"}}}]}
+```
+
+It returns one determinate `ready_mix_concrete` line: `net_qty` `7.407`,
+`exact_qty` `7.778` and `purchase_qty` `7.78` yd3. Every item needs
+`assembly`, `unit_system` and `dimensions` (each as `{value, unit}`); a call
+without `items` computes nothing. The curl form and a full response are under
+[Worked example](#worked-example-copy-paste).
+
 ## MCP
 
 ```bash

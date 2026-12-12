@@ -4,6 +4,46 @@ Deterministic, auditable MCP agents: trust and settlement rails (identity, trust
 
 **Licensed Apache-2.0.** Run any agent yourself, fork it, embed it.
 
+## First calls (copy-paste, complete inputs)
+
+Two complete, working calls to start from. Both go to the hosted fleet with no account or key: the first 10 calls per day on each service are free. Every argument is filled in, so you can send them as they are and then swap in your own data.
+
+**GHG Ledger: 12,000 kWh of purchased electricity in California (eGRID subregion `US-CAMX`) during 2025.**
+
+Tool `calculate_inventory` on `https://mcp.viridisconservation.com/ghg-ledger/mcp`, arguments:
+
+```json
+{"activities": [{"id": "office-electricity", "activity_type": "purchased_electricity", "quantity": "12000", "unit": "kWh", "region": "US-CAMX", "year": 2025}]}
+```
+
+```bash
+curl -s https://mcp.viridisconservation.com/ghg-ledger/mcp \
+  -H 'content-type: application/json' \
+  -H 'accept: application/json, text/event-stream' \
+  -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "calculate_inventory", "arguments": {"activities": [{"id": "office-electricity", "activity_type": "purchased_electricity", "quantity": "12000", "unit": "kWh", "region": "US-CAMX", "year": 2025}]}}}'
+```
+
+Expected: `status: ok`, one determinate Scope 2 line of `2340.809` kg CO2e location-based (factor `epa_egrid2023_camx_ar6`, the latest bundled eGRID factor dated on or before 2025), and an `audit_sha256` that `verify_result` rechecks. Each activity needs all five fields: `activity_type`, `quantity`, `unit`, `region`, `year`. `list_factor_packs` lists the accepted activity types and regions.
+
+**Quantity Takeoff: a 20 ft by 30 ft concrete slab, 4 in thick.**
+
+Tool `calculate_takeoff` on `https://mcp.viridisconservation.com/quantity-takeoff/mcp`, arguments:
+
+```json
+{"items": [{"id": "slab-1", "assembly": "concrete_slab", "unit_system": "imperial", "dimensions": {"length": {"value": "20", "unit": "ft"}, "width": {"value": "30", "unit": "ft"}, "thickness": {"value": "4", "unit": "in"}}}]}
+```
+
+```bash
+curl -s https://mcp.viridisconservation.com/quantity-takeoff/mcp \
+  -H 'content-type: application/json' \
+  -H 'accept: application/json, text/event-stream' \
+  -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "calculate_takeoff", "arguments": {"items": [{"id": "slab-1", "assembly": "concrete_slab", "unit_system": "imperial", "dimensions": {"length": {"value": "20", "unit": "ft"}, "width": {"value": "30", "unit": "ft"}, "thickness": {"value": "4", "unit": "in"}}}]}}}'
+```
+
+Expected: `status: ok`, one determinate `ready_mix_concrete` line with `net_qty` `7.407` yd3 (geometry before waste), `exact_qty` `7.778` yd3 (with the bundled 5% waste) and `purchase_qty` `7.78` yd3. Each item needs `assembly`, `unit_system` and `dimensions`, each dimension as `{value, unit}`. `get_assembly` names the dimensions an assembly needs.
+
+A call with empty arguments computes nothing: it returns a `ValidationError` naming the missing `activities` or `items` array, with `first_call_help` holding a complete example request. Full responses are on each server's page: [docs/servers/ghg-ledger.md](docs/servers/ghg-ledger.md), [docs/servers/quantity-takeoff.md](docs/servers/quantity-takeoff.md).
+
 ## Run an agent locally (free, forever)
 ```bash
 pip install -r requirements-dev.txt
