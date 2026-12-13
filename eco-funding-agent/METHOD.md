@@ -146,6 +146,52 @@ sum_r release_bps_r <= 10 000. Every amount is an integer, and entitlements neve
 
 Every v0.1 metric is better when higher, so rules can only reward improvement. Milestone comparators are `>=` or `>`, and an outcome-linked target must exceed its baseline. A rule with `requires_receipt: true` needs the pool to declare `site_id` and a `calendar` (start date and period length in months). It counts a reading only when the receipt meets four conditions: it passes `verify_receipt`; it is for the pool's `site_id`; its `observed_at` date falls inside the observation's period; and it has not already been used in the pool. So a receipt cannot be counted for another site, replayed, or moved to a later period.
 
+## 7. Standing Ledger (`ledger/`), schema `vef-ledger/0.1`
+
+The ledger is an accounting simulation. It adds no formula to the valuation: K and every receipt are unchanged, and the method version stays `vef-method/0.1.0`.
+
+**Why.** An account that records only flows can show a gain while the standing stock is run down. The ledger keeps the stock on the books and recognises only net gain that holds itself. It then asks one question each period, basin by basin: does everything that was recognised still stand, or is the difference covered like for like?
+
+**One ledger for both kinds of node.** A node is any self-maintaining unit: a woodland, a wetland, a farm, a mill, a household. `kind` is `ecological` or `economic`, and the rules are identical for both. Nodes are grouped in basins. Quantities are complexity-hectares (K), settled in integer micro units (1 complexity-ha = 1 000 000 units), so every identity below is exact.
+
+**Readings.** For node n and period t the reading x_n(t) is settled on the lower end of its interval: `k_low` if given, otherwise `k`; for a receipt, the lower end of the 95 % interval of K. A receipt must verify, belong to the node's `site_id`, fall in the reading's period on the ledger `calendar`, and be unused in the ledger. In a period with no accepted reading, the effective reading is min(x_n(t-1), w_n(t-1)): nothing above the recognised level counts as observed.
+
+**State and update.** With V the basin's `vesting_periods` and c the node's optional gain ceiling:
+
+    x_n(t)  = min(reading, h_n(t-1) + c)                     (clipped and flagged if above the ceiling)
+    h_n(t)  = max(h_n(t-1), x_n(t))                          high-water mark
+    w_n(t)  = max(w_n(t-1), min(x_n(t-V), ..., x_n(t)))      recognised level, once V + 1 readings exist
+    h_n(0)  = w_n(0) = x_n(0) = baseline
+
+    G_n     = w_n - baseline                                 recognised gain
+    reserve = floor(G_n x reserve_bps / 10000)               held back for connectivity (default 1000 bps)
+    S_n     = max(0, w_n - x_n)                              shortfall
+    open_n  = max(0, S_n - cover_n)                          open obligation
+
+A cover of amount a from node s to node d is accepted only if all of these hold: same basin; class(s) >= class(d); replacement_periods(d) <= the basin's `restoration_horizon_periods`; 0 < a <= G_s - reserve_s - assigned_s; a <= open_d. An accepted cover adds a to assigned_s and to cover_d. A refused cover is logged with its reason and changes nothing.
+
+**Rules.** Each is a runtime assertion in `ledger/engine.py`, a test, and a theorem in `proofs/StandingLedger.lean`:
+
+| Rule | Statement |
+| --- | --- |
+| L1 Ratchet | h and w never fall, and baseline <= w <= h. If no reading ever exceeds the baseline then w = baseline: drawing a node down and restoring it earns nothing. |
+| L2 Backed recognition | w_n(t) <= max(w_n(t-1), x_n(t)): a newly recognised level is never above what stands now. |
+| L3 Persistence | If w rose at t, the last V + 1 effective readings are all at or above the new w. |
+| L4 Double entry | Per node, S = applied cover + open and G = reserve + assigned + assignable. Across the ledger, total assigned = total cover, for any sequence of cover attempts. |
+| L5 Like for like, in basin | No cover from a lower condition class or from another basin. If every other node is of a lower class, or in another basin, a node's cover never changes, whatever is attempted. |
+| L6 Irreversibles | If replacement_periods exceeds the restoration horizon, the node's cover is zero for ever: only its own regrowth meets the obligation. |
+| L7 Gain ceiling | With ceiling c, h_n(t) <= h_n(t-1) + c, so h_n(t) <= baseline + t x c. |
+
+A basin is **balanced** in a period when its open obligation is zero. A basin with an irreversible node below its recognised level cannot be brought into balance by any cover.
+
+**Where the intelligence bound enters (conjecture).** Two inputs may be derived from it, and the output is then labelled: a node's gain ceiling (`gain_ceiling_basis: "intelligence_bound"`), and its replacement time (`replacement_basis: "intelligence_bound"`). `replacement_periods_from_bound` restates the bound as a minimum rebuild time, ceil(I / (C x period)): complexity worth I bits cannot be rebuilt faster than the capacity C allows. The method does not yet define I for a site, so I is the caller's input.
+
+**Measures beside the ledger** (`ledger/measures.py`; diagnostics, not part of K):
+
+- *Distinct complexity.* With patches in order of decreasing k and s_ij in [0, 1] the similarity of two patches, K_distinct = sum_i k_i (1 - max_{j before i} s_ij). Identical patches add nothing beyond the first; fully distinct patches add in full; max k <= K_distinct <= sum k. Unlisted pairs count as fully similar. K multiplies one site-level richness score by connected area and has no term for how much patches differ from one another, so a large uniform area and a small varied one can score the same K. (Spectral diversity S responds to variety inside a site, but it does not enter the area term.) This measure is a first step toward closing that gap. It is not proven monotone, so it is not wired into K.
+- *Cycling.* Finn's cycling index: with T_i the outflow of node i, G_ij = f_ij / T_i and N = (I - G)^-1, FCI = sum_i T_i (N_ii - 1) / N_ii / sum_i T_i. A linear chain scores 0.
+- *Robustness.* Degree of order a = AMI / H over all flows including the boundary; robustness R = -e a ln a, which is 1 at a = 1/e and falls toward 0 for a network that is either brittle or disordered (Ulanowicz et al. 2009).
+
 ## References
 
 1. Hart, J. D. (2026). *D-Score: a composite, open-data biodiversity index validated across a multi-biome gradient using NEON sites.* Manuscript MEE-26-04-332, submitted to *Methods in Ecology and Evolution*. Data and rarefaction code: https://doi.org/10.5281/zenodo.19543988 (CC BY 4.0).
@@ -161,3 +207,5 @@ Every v0.1 metric is better when higher, so rules can only reward improvement. M
 11. Poggio, L. et al. (2021). SoilGrids 2.0: producing soil information for the globe with quantified spatial uncertainty. *SOIL* 7, 217-240.
 12. Landauer, R. (1961). Irreversibility and heat generation in the computing process. *IBM Journal of Research and Development* 5, 183-191.
 13. Wolpert, D. H. (2019). The stochastic thermodynamics of computation. *Journal of Physics A* 52, 193001; and Wolpert, D. H. (2015), *Extending Landauer's bound from bit erasure to arbitrary computation*, arXiv:1508.05319.
+14. Finn, J. T. (1976). Measures of ecosystem structure and function derived from analysis of flows. *Journal of Theoretical Biology* 56, 363-380.
+15. Ulanowicz, R. E., Goerner, S. J., Lietaer, B. & Gomez, R. (2009). *Ecological Complexity* 6, 27-36 (resilience, efficiency and information theory in flow networks).

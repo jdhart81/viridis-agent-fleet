@@ -4,7 +4,7 @@
 Loads ``adapters/mcp_server.py`` the way ``deploy/gateway/viridis_mcp_gateway.py`` does
 (evict ``src*`` modules, put the agent root first on sys.path, import by file location),
 checks the ``mcp`` / ``agent`` contract, mounts the server at ``/eco-funding`` in a
-Starlette app on 127.0.0.1, and calls all five tools as an outside agent would.
+Starlette app on 127.0.0.1, and calls all seven tools as an outside agent would.
 
 Run with the gateway's interpreter (mcp==1.28.1) and with mcp 2.x:
     python deploy/fleet/gateway_check.py [--write-tools deploy/fleet/tools.json]
@@ -112,8 +112,9 @@ def main(argv: list[str]) -> int:
         assert "result" in init, init
         tools = rpc(url, "tools/list", {}, 2)["result"]["tools"]
         names = sorted(t["name"] for t in tools)
-        assert names == sorted(["describe_method", "explain_valuation", "simulate_pool",
-                                "value_site", "verify_receipt"]), names
+        assert names == sorted(["describe_method", "explain_valuation", "screen_claim",
+                                "simulate_ledger", "simulate_pool", "value_site",
+                                "verify_receipt"]), names
         for t in tools:
             ann = t.get("annotations") or {}
             assert ann.get("readOnlyHint") is True and ann.get("destructiveHint") is False, t["name"]
@@ -131,6 +132,13 @@ def main(argv: list[str]) -> int:
         sim = tool_payload(rpc(url, "tools/call", {"name": "simulate_pool", "arguments": {
             "pool": pool, "observations": [{"id": "q0", "period": 0, "receipt": receipt}]}}, 5))
         assert sim["result"]["invariants"] == {"conservation": True, "release_requires_met_rule": True}
+        valley = json.loads((AGENT_ROOT / "examples" / "data" / "valley_ledger_SYNTHETIC.json").read_text())
+        books = tool_payload(rpc(url, "tools/call", {"name": "simulate_ledger", "arguments": valley}, 8))
+        assert books["status"] == "ok" and all(books["result"]["invariants"].values()), books.get("message")
+        assert books["result"]["final"]["balanced"] is False     # the old-growth loss cannot be covered
+        wetland = json.loads((AGENT_ROOT / "examples" / "data" / "wetland_claim_SYNTHETIC.json").read_text())
+        screened = tool_payload(rpc(url, "tools/call", {"name": "screen_claim", "arguments": wetland}, 9))
+        assert screened["status"] == "ok" and screened["result"]["verdict"] == "admissible", screened.get("message")
         method = tool_payload(rpc(url, "tools/call", {"name": "describe_method", "arguments": {}}, 6))
         assert "conjecture" in method["explanation"]
         bad = tool_payload(rpc(url, "tools/call", {"name": "value_site", "arguments": {"site": {"site_id": "x"}}}, 7))

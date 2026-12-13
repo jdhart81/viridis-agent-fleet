@@ -1,7 +1,7 @@
 {
   "mount": "/eco-funding/mcp",
   "server": "viridis-eco-funding",
-  "tool_count": 5,
+  "tool_count": 7,
   "tools": [
     {
       "annotations": {
@@ -10,7 +10,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Describe the method: formulas, constants, declared defaults, statuses, the seven\ninvariants, citations and limits. Call first. Free rail.",
+      "description": "Describe the method: formulas, constants, declared defaults, statuses, the\ninvariants, citations and limits. Call first. Free rail.",
       "inputSchema": {
         "properties": {},
         "title": "describe_methodArguments",
@@ -67,6 +67,114 @@
           "result"
         ],
         "title": "explain_valuationOutput",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Screen a cover claim (schema vef-claim/0.1): may gain at one node answer for a loss at\nanother under the Standing Ledger rules? Builds a two-node ledger and runs it with and\nwithout the claimed cover. Checks same basin, like for like, an irreplaceable target,\npersisted gain (degrade-then-restore earns nothing) and over-claiming; gives a verdict,\nthe admissible amount and the ledger rows behind each finding. SCREENING ONLY: not an\naudit, a rating or legal advice; readings are taken as given. Free rail.",
+      "inputSchema": {
+        "properties": {
+          "claim": {
+            "additionalProperties": true,
+            "title": "Claim",
+            "type": "object"
+          }
+        },
+        "required": [
+          "claim"
+        ],
+        "title": "screen_claimArguments",
+        "type": "object"
+      },
+      "name": "screen_claim",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "screen_claimOutput",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Simulate a Standing Ledger (schema vef-ledger/0.1) over nodes grouped in basins. A node\nis any self-maintaining unit, ecological or economic, on one ledger. Standing complexity at\nbaseline is never assigned; gain is recognised only after it persists for the basin's\nvesting periods. A node below its recognised level carries a shortfall, covered only by\nrecognised gain from the same basin and the same or a higher condition class, and never\nwhen the node is irreversible. Each period: shortfall = applied cover + open obligation.\nThe integer rules are machine-checked in Lean 4. Complexity-hectares, not prices.\nACCOUNTING SIMULATION ONLY: nothing is held or moved; any real arrangement needs legal\nreview before money moves. Free rail.",
+      "inputSchema": {
+        "properties": {
+          "covers": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Covers"
+          },
+          "ledger": {
+            "additionalProperties": true,
+            "title": "Ledger",
+            "type": "object"
+          },
+          "readings": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Readings"
+          }
+        },
+        "required": [
+          "ledger"
+        ],
+        "title": "simulate_ledgerArguments",
+        "type": "object"
+      },
+      "name": "simulate_ledger",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "simulate_ledgerOutput",
         "type": "object"
       }
     },

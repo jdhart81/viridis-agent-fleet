@@ -1,0 +1,59 @@
+{
+  "claim": {
+    "schema": "vef-claim/0.1",
+    "claim_id": "wetland-for-clearing-SYNTHETIC",
+    "description": "SYNTHETIC claim: invented numbers that show the screen, not a real place",
+    "horizon_periods": 4,
+    "claim_period": 4,
+    "claimed_k": 5,
+    "basins": [
+      {
+        "id": "valley",
+        "vesting_periods": 2,
+        "restoration_horizon_periods": 50
+      }
+    ],
+    "source": {
+      "id": "restored-wetland",
+      "basin": "valley",
+      "condition_class": 4,
+      "baseline_k": 20,
+      "replacement_periods": 30,
+      "readings": [
+        {
+          "period": 1,
+          "k": 24
+        },
+        {
+          "period": 2,
+          "k": 26
+        },
+        {
+          "period": 3,
+          "k": 27
+        },
+        {
+          "period": 4,
+          "k": 27
+        }
+      ]
+    },
+    "target": {
+      "id": "cleared-woodland",
+      "basin": "valley",
+      "condition_class": 3,
+      "baseline_k": 30,
+      "replacement_periods": 40,
+      "readings": [
+        {
+          "period": 3,
+          "k": 22
+        },
+        {
+          "period": 4,
+          "k": 22
+        }
+      ]
+    }
+  }
+}

@@ -14,6 +14,8 @@ METHOD_VERSION = "vef-method/0.1.0"
 RECEIPT_VERSION = "vef-receipt/0.1"
 SITE_SCHEMA = "vef-site/0.1"
 POOL_SCHEMA = "vef-pool/0.1"
+LEDGER_SCHEMA = "vef-ledger/0.1"
+CLAIM_SCHEMA = "vef-claim/0.1"
 
 CONJECTURE_LABEL = "conjecture"
 

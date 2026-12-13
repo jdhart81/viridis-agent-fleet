@@ -45,7 +45,20 @@ Read this before using any output to inform a decision about land, people or mon
 - Every uncertainty uses first-order propagation and assumes the terms are independent, except area, which is treated as fully correlated across patches. The 95 % intervals are ±1.96 sigma, clipped to the valid range. They are not posterior intervals, and they ignore model uncertainty: the choice of formula itself.
 - Declared defaults (component sigma 0.05, area 5 %, NPP 20 %, temperature 1 K, soil 0.10) fill gaps when an input has no uncertainty. Each default used is flagged in the output.
 
+## Standing Ledger
+
+- **It is bookkeeping.** The Lean proofs show that the rules hold for every history of readings and every sequence of cover attempts. They say nothing about whether a reading is true, whether the intelligence bound applies to ecosystems, or how any economy behaves.
+- **Recognised gain, cover and open obligation are complexity units.** They are not prices, claims or instruments. A cover is an entry in a simulation; nothing is bought, sold or moved. Any arrangement in which such entries carried money would need legal review first.
+- **Economic nodes have no measurement method yet.** The ledger accepts a farm or a mill as a node, but K is defined only for habitat. Readings for economic nodes are hypothetical inputs until a method exists.
+- **Condition class, replacement time and gain ceiling are inputs.** The ledger enforces what follows from them and does not check them. A replacement time derived from the bound is a conjecture, and it needs an information content I that the method does not yet define.
+- **Disturbance.** Fire, windthrow and flood inside a stable regime are not losses of standing complexity, but a single low reading looks like one. Supply readings averaged over the disturbance cycle. The ledger does not do this for you.
+- **Attribution is not modelled.** A shortfall sits on the node that fell. Which actor caused it is outside v0.1.
+- **Like for like is coarse.** Five condition classes and a basin boundary stand in for ecological equivalence. Two class-4 sites in one basin can still differ in everything that matters.
+- **Distinct complexity is a diagnostic.** It is not proven monotone under arbitrary similarity data, pairs with no similarity given count as redundant, and it is not part of K.
+- **A claim screen is not a certification.** `screen_claim` checks one claim against the ledger rules for the readings and attributes given. It sees only the two nodes in the claim, so other gains and losses in the same basin, which change what is left to cover, are invisible to it; run the whole basin with `simulate_ledger` for that. An `admissible` verdict does not verify any reading, does not rate or certify a credit, offset or contract, and is not legal advice.
+- **Flow diagnostics assume steady state.** The cycling index is approximate when inflows and outflows differ, and it is undefined for a loop with no way out.
+
 ## Scope of v0.1
 
-- The repository is private. It has no PyPI release, no MCP registry listing and no public announcement. Each of those waits for an explicit decision.
+- The repository is public and listed in the official MCP Registry as io.github.jdhart81/eco-funding. It has no PyPI release yet.
 - It does not fetch remote sensing, iNaturalist, GBIF or SoilGrids data itself. The caller supplies the measurements, with their sources.

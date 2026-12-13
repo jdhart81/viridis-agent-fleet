@@ -1,9 +1,10 @@
-"""MCP server: five read-only tools over stdio or Streamable HTTP.
+"""MCP server: seven read-only tools over stdio or Streamable HTTP.
 
     vef-mcp                                   # stdio (default)
     vef-mcp --transport streamable-http --host 127.0.0.1 --port 8765   # POST /mcp
 
-Tools: value_site, explain_valuation, verify_receipt, simulate_pool, describe_method.
+Tools: value_site, explain_valuation, verify_receipt, simulate_pool, simulate_ledger,
+screen_claim, describe_method.
 All are read-only (Invariant 6): they compute, and at most read VergeCommon's public API
 with GET when the caller asks for a provenance binding. None writes anywhere, holds
 state between calls, or moves money (Invariant 5).
@@ -23,6 +24,9 @@ from .canonical import to_canonical_data, to_plain_json
 from .explain import describe_method as _describe_method
 from .explain import explain_valuation as _explain_valuation
 from .inputs import SiteInputError, normalize_site_inputs
+from .ledger import CLAIM_NOTICE, LEDGER_NOTICE, ClaimSpecError, LedgerSpecError
+from .ledger import screen_claim as _screen_claim
+from .ledger import simulate_ledger as _simulate_ledger
 from .pool import LEGAL_NOTICE, PoolSpecError
 from .pool import simulate_pool as _simulate_pool
 from .receipt import make_receipt
@@ -31,7 +35,7 @@ from .fleet import INSTRUCTIONS
 from .vergecommon import ReadOnlyVergeCommonClient, VergeCommonError, fetch_and_bind
 
 TOOL_NAMES = ("value_site", "explain_valuation", "verify_receipt", "simulate_pool",
-              "describe_method")
+              "simulate_ledger", "screen_claim", "describe_method")
 
 PURE = ToolAnnotations(title=None, read_only_hint=True, destructive_hint=False,
                        idempotent_hint=True, open_world_hint=False)
@@ -130,10 +134,45 @@ def build_server(client_factory: Any = _client_factory) -> MCPServer:
             raise ToolInputError(str(exc)) from exc
 
     @server.tool(
+        name="simulate_ledger",
+        description=(
+            "Simulate a Standing Ledger (schema vef-ledger/0.1) over nodes grouped in basins. A node "
+            "is any self-maintaining unit, ecological or economic, on one ledger. Standing complexity "
+            "at baseline is never assigned. Gain is recognised only after it persists for the basin's "
+            "vesting periods. A node below its recognised level carries a shortfall, which can be "
+            "covered only by recognised gain from the same basin and the same or a higher condition "
+            "class, and never when the node is irreversible. Each period: shortfall = applied cover "
+            "+ open obligation. The integer rules are machine-checked in Lean 4. Quantities are "
+            "complexity-hectares, not prices. " + LEDGER_NOTICE),
+        annotations=PURE)
+    def simulate_ledger(ledger: dict[str, Any], readings: list[dict[str, Any]] | None = None,
+                        covers: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+        try:
+            return to_plain_json(_simulate_ledger(ledger, readings, covers))
+        except LedgerSpecError as exc:
+            raise ToolInputError(str(exc)) from exc
+
+    @server.tool(
+        name="screen_claim",
+        description=(
+            "Screen a cover claim (schema vef-claim/0.1): may recognised gain at one node answer "
+            "for a loss at another under the Standing Ledger rules? It builds a two-node ledger "
+            "and runs it with and without the claimed cover, then reports same basin, like for "
+            "like, irreplaceable target, persisted gain (degrade-then-restore earns nothing) and "
+            "over-claiming, with a verdict, the admissible amount and the ledger rows behind each "
+            "finding. " + CLAIM_NOTICE),
+        annotations=PURE)
+    def screen_claim(claim: dict[str, Any]) -> dict[str, Any]:
+        try:
+            return to_plain_json(_screen_claim(claim))
+        except ClaimSpecError as exc:
+            raise ToolInputError(str(exc)) from exc
+
+    @server.tool(
         name="describe_method",
         description=(
             "Describe the valuation method: formulas, constants, declared defaults, statuses, the "
-            "seven invariants, citations and limits. Call this first."),
+            "invariants, citations and limits. Call this first."),
         annotations=PURE)
     def describe_method() -> dict[str, Any]:
         return to_plain_json(to_canonical_data(_describe_method()))

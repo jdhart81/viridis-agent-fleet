@@ -92,7 +92,8 @@ def test_method_doc_labels_conjecture_and_cites_sources():
 def test_agent_discovery_files():
     llms = (ROOT / "llms.txt").read_text()
     assert llms.startswith("# viridis-eco-funding")
-    for tool in ("value_site", "explain_valuation", "verify_receipt", "simulate_pool", "describe_method"):
+    for tool in ("value_site", "explain_valuation", "verify_receipt", "simulate_pool", "simulate_ledger",
+                 "screen_claim", "describe_method"):
         assert tool in llms and tool in (ROOT / "AGENTS.md").read_text()
 
 

@@ -186,7 +186,7 @@ def test_mcp_tools_are_annotated_read_only():
     from viridis_eco_funding.mcp_server import build_server
 
     tools = asyncio.run(build_server().list_tools())
-    assert len(tools) == 5
+    assert len(tools) == 7
     for tool in tools:
         assert tool.annotations.read_only_hint is True
         assert tool.annotations.destructive_hint is False

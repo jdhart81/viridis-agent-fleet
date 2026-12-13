@@ -1,6 +1,6 @@
 name: "viridis-eco-funding"
-version: "0.1.0"
-description: "Ecological complexity valuation for agents and people: D-Score x equivalent connected area of verified habitat (HDFM links, GSIP soil) -> sealed, re-runnable receipts, plus pledge-pool simulation with milestone and outcome-linked release rules. Read-only; no money movement; the intelligence-bound capacity term is labelled conjecture."
+version: "0.3.0"
+description: "Ecological complexity valuation for agents and people: D-Score x equivalent connected area of verified habitat (HDFM links, GSIP soil) -> sealed, re-runnable receipts, plus pledge-pool simulation with milestone and outcome-linked release rules, and the Standing Ledger (standing complexity stays on the books; rules machine-checked in Lean 4). Read-only; no money movement; the intelligence-bound capacity term is labelled conjecture."
 pillar: "rails"
 status: "mvp"
 owner: "justin@viridisconservation.com"
@@ -39,9 +39,11 @@ network_edges:
   - "value_site -> regulatory-radar.build_evidence_pack (TNFD/CSRD nature evidence)"
   - "value_site -> ghg-ledger.calculate_inventory (carbon alongside complexity)"
   - "verify_receipt -> notary.verify; simulate_pool -> eco-funding.value_site / verify_receipt"
+  - "simulate_ledger -> eco-funding.value_site / verify_receipt; regulatory-radar.build_evidence_pack"
+  - "screen_claim -> eco-funding.simulate_ledger / value_site; regulatory-radar.build_evidence_pack"
   - "deliberately none to escrow or settlement: pools are modelled, never funded (legal review first)"
-actions: [value_site, explain_valuation, verify_receipt, simulate_pool, describe_method]
-invariants: "I1-I7 (docs/INVARIANTS.md); one test file per invariant; fleet admission AA1-AA7 in tests/test_fleet_admission.py"
+actions: [value_site, explain_valuation, verify_receipt, simulate_pool, simulate_ledger, screen_claim, describe_method]
+invariants: "I1-I8 (docs/INVARIANTS.md; I8 rules L1-L7 proved in proofs/StandingLedger.lean); one test file per invariant; fleet admission AA1-AA7 in tests/test_fleet_admission.py"
 credentials: []
 money_credentials: []
 dependencies: []
