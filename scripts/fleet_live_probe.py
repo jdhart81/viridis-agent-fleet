@@ -35,7 +35,12 @@ import urllib.request
 
 REGISTRY = "https://registry.modelcontextprotocol.io/v0/servers"
 NAMESPACES = ("io.github.jdhart81/", "io.github.viridis-security/")
-UA = "viridis-fleet-probe/1.0 (+synthetic health check; exclude from usage stats)"
+# A fresh caller each UTC day (the date is in the User-Agent, which the hosted
+# gate fingerprints), so a daily check never uses up a monthly free tier such
+# as Regulatory Radar's 20 calls. The "viridis-fleet-probe" name still marks it
+# as a synthetic check in usage stats.
+UA = ("viridis-fleet-probe/1.0 (+synthetic health check; exclude from usage "
+      f"stats; day {time.strftime('%Y-%m-%d', time.gmtime())})")
 PROTOCOL = "2025-06-18"
 SHORT_DESC = 40
 

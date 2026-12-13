@@ -45,6 +45,10 @@ from typing import Any, Callable, Dict, List, Optional
 
 FREE_LINE = ("The first 10 calls per day are free (up to 100 a month), "
              "with no key or account.")
+# Radar's repeat use is paid (2026-12-13): 20 free calls a month. How to pay
+# past that is in the payment_required answer itself (S4: no prices here).
+RADAR_FREE_LINE = ("The first 10 calls per day are free (up to 20 a month), "
+                   "with no key or account.")
 
 INSTRUCTIONS: Dict[str, str] = {
     "ghg-ledger": (
@@ -69,7 +73,7 @@ INSTRUCTIONS: Dict[str, str] = {
         "ESRS, ISSB and TNFD, across eu, uk, us, california, ca (Canada), au, jp, sg "
         "and global. scan_regulations lists rules with effective dates, urgency and "
         "source links; assess_compliance checks one company; monitor_changes lists "
-        "upcoming effective dates and deadlines. " + FREE_LINE + " watch_changes, "
+        "upcoming effective dates and deadlines. " + RADAR_FREE_LINE + " watch_changes, "
         "which reports text changes on official regulator pages since the cursor "
         "from the last answer, is for subscribers and is not part of the free "
         "calls; without a subscription, use monitor_changes." + " Results are a screening with sources, not a legal "
