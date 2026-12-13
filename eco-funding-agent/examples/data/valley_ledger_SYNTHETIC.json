@@ -1,0 +1,293 @@
+{
+  "ledger": {
+    "schema": "vef-ledger/0.1",
+    "ledger_id": "valley-demo",
+    "name": "SYNTHETIC valley: invented numbers that show the rules, not a real place",
+    "horizon_periods": 6,
+    "period_label": "year",
+    "reserve_bps": 1000,
+    "basins": [
+      {
+        "id": "valley",
+        "name": "Valley floor and slopes",
+        "vesting_periods": 2,
+        "restoration_horizon_periods": 50
+      },
+      {
+        "id": "upland",
+        "name": "Upland",
+        "vesting_periods": 2,
+        "restoration_horizon_periods": 50
+      }
+    ],
+    "nodes": [
+      {
+        "id": "old-growth",
+        "name": "Old-growth stand",
+        "basin": "valley",
+        "kind": "ecological",
+        "condition_class": 5,
+        "baseline_k": 120,
+        "replacement_periods": 300,
+        "replacement_basis": "intelligence_bound"
+      },
+      {
+        "id": "woodland",
+        "name": "Restored reference woodland",
+        "basin": "valley",
+        "kind": "ecological",
+        "condition_class": 5,
+        "baseline_k": 60,
+        "replacement_periods": 40
+      },
+      {
+        "id": "plantation",
+        "name": "Single-species plantation",
+        "basin": "valley",
+        "kind": "ecological",
+        "condition_class": 2,
+        "baseline_k": 40,
+        "replacement_periods": 15
+      },
+      {
+        "id": "farm",
+        "name": "Mixed farm",
+        "basin": "valley",
+        "kind": "economic",
+        "condition_class": 3,
+        "baseline_k": 30,
+        "replacement_periods": 10
+      },
+      {
+        "id": "mill",
+        "name": "Sawmill",
+        "basin": "valley",
+        "kind": "economic",
+        "condition_class": 3,
+        "baseline_k": 20,
+        "replacement_periods": 5
+      },
+      {
+        "id": "upland-meadow",
+        "name": "Upland meadow",
+        "basin": "upland",
+        "kind": "ecological",
+        "condition_class": 4,
+        "baseline_k": 50,
+        "replacement_periods": 20
+      }
+    ]
+  },
+  "readings": [
+    {
+      "period": 1,
+      "node": "old-growth",
+      "k": 120
+    },
+    {
+      "period": 2,
+      "node": "old-growth",
+      "k": 120
+    },
+    {
+      "period": 3,
+      "node": "old-growth",
+      "k": 120
+    },
+    {
+      "period": 4,
+      "node": "old-growth",
+      "k": 100
+    },
+    {
+      "period": 5,
+      "node": "old-growth",
+      "k": 100
+    },
+    {
+      "period": 6,
+      "node": "old-growth",
+      "k": 100
+    },
+    {
+      "period": 1,
+      "node": "woodland",
+      "k": 90
+    },
+    {
+      "period": 2,
+      "node": "woodland",
+      "k": 90
+    },
+    {
+      "period": 3,
+      "node": "woodland",
+      "k": 90
+    },
+    {
+      "period": 4,
+      "node": "woodland",
+      "k": 90
+    },
+    {
+      "period": 5,
+      "node": "woodland",
+      "k": 90
+    },
+    {
+      "period": 6,
+      "node": "woodland",
+      "k": 90
+    },
+    {
+      "period": 1,
+      "node": "plantation",
+      "k": 70
+    },
+    {
+      "period": 2,
+      "node": "plantation",
+      "k": 70
+    },
+    {
+      "period": 3,
+      "node": "plantation",
+      "k": 70
+    },
+    {
+      "period": 4,
+      "node": "plantation",
+      "k": 70
+    },
+    {
+      "period": 5,
+      "node": "plantation",
+      "k": 70
+    },
+    {
+      "period": 6,
+      "node": "plantation",
+      "k": 70
+    },
+    {
+      "period": 1,
+      "node": "farm",
+      "k": 30
+    },
+    {
+      "period": 2,
+      "node": "farm",
+      "k": 30
+    },
+    {
+      "period": 3,
+      "node": "farm",
+      "k": 30
+    },
+    {
+      "period": 4,
+      "node": "farm",
+      "k": 22
+    },
+    {
+      "period": 5,
+      "node": "farm",
+      "k": 22
+    },
+    {
+      "period": 6,
+      "node": "farm",
+      "k": 22
+    },
+    {
+      "period": 1,
+      "node": "mill",
+      "k": 20
+    },
+    {
+      "period": 2,
+      "node": "mill",
+      "k": 20
+    },
+    {
+      "period": 3,
+      "node": "mill",
+      "k": 20
+    },
+    {
+      "period": 4,
+      "node": "mill",
+      "k": 20
+    },
+    {
+      "period": 5,
+      "node": "mill",
+      "k": 20
+    },
+    {
+      "period": 6,
+      "node": "mill",
+      "k": 20
+    },
+    {
+      "period": 1,
+      "node": "upland-meadow",
+      "k": 80
+    },
+    {
+      "period": 2,
+      "node": "upland-meadow",
+      "k": 80
+    },
+    {
+      "period": 3,
+      "node": "upland-meadow",
+      "k": 80
+    },
+    {
+      "period": 4,
+      "node": "upland-meadow",
+      "k": 80
+    },
+    {
+      "period": 5,
+      "node": "upland-meadow",
+      "k": 80
+    },
+    {
+      "period": 6,
+      "node": "upland-meadow",
+      "k": 80
+    }
+  ],
+  "covers": [
+    {
+      "id": "plantation-for-old-growth",
+      "period": 5,
+      "from": "plantation",
+      "to": "old-growth",
+      "amount_k": 10
+    },
+    {
+      "id": "woodland-for-old-growth",
+      "period": 5,
+      "from": "woodland",
+      "to": "old-growth",
+      "amount_k": 10
+    },
+    {
+      "id": "other-basin",
+      "period": 5,
+      "from": "upland-meadow",
+      "to": "farm",
+      "amount_k": 1
+    },
+    {
+      "id": "woodland-for-farm",
+      "period": 5,
+      "from": "woodland",
+      "to": "farm",
+      "amount_k": 8
+    }
+  ]
+}

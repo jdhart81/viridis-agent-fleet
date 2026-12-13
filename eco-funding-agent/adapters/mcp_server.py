@@ -7,7 +7,7 @@ directory. All logic lives in ``src/viridis_eco_funding`` (standard library only
 Standalone:  python adapters/mcp_server.py --serve      (stdio)
              python adapters/mcp_server.py               (prints describe + health)
 
-Five read-only tools; no money movement; the intelligence-bound term is a conjecture.
+Six read-only tools; no money movement; the intelligence-bound term is a conjecture.
 """
 from __future__ import annotations
 
@@ -24,10 +24,7 @@ if SRC not in sys.path:
 from viridis_eco_funding.fleet import AGENT_NAME, INSTRUCTIONS, build  # noqa: E402
 
 try:  # mcp 1.x, as pinned by the gateway
-    try:  # MCP SDK 2.x (serves 2026-07-28 and the handshake versions)
-        from mcp.server.mcpserver import MCPServer as FastMCP
-    except ModuleNotFoundError:  # MCP SDK 1.x
-        from mcp.server.fastmcp import FastMCP
+    from mcp.server.fastmcp import FastMCP
     from mcp.types import ToolAnnotations
     _ANNOTATION_KEYS = ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")
 except ImportError:  # pragma: no cover - exercised only on mcp 2.x
@@ -90,8 +87,36 @@ async def simulate_pool(pool: Dict[str, Any],
 
 
 @mcp.tool(annotations=PURE)
+async def simulate_ledger(ledger: Dict[str, Any],
+                          readings: Optional[List[Dict[str, Any]]] = None,
+                          covers: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """Simulate a Standing Ledger (schema vef-ledger/0.1) over nodes grouped in basins. A node
+    is any self-maintaining unit, ecological or economic, on one ledger. Standing complexity at
+    baseline is never assigned; gain is recognised only after it persists for the basin's
+    vesting periods. A node below its recognised level carries a shortfall, covered only by
+    recognised gain from the same basin and the same or a higher condition class, and never
+    when the node is irreversible. Each period: shortfall = applied cover + open obligation.
+    The integer rules are machine-checked in Lean 4. Complexity-hectares, not prices.
+    ACCOUNTING SIMULATION ONLY: nothing is held or moved; any real arrangement needs legal
+    review before money moves. Free rail."""
+    return await _run({"action": "simulate_ledger", "ledger": ledger, "readings": readings,
+                       "covers": covers})
+
+
+@mcp.tool(annotations=PURE)
+async def screen_claim(claim: Dict[str, Any]) -> Dict[str, Any]:
+    """Screen a cover claim (schema vef-claim/0.1): may gain at one node answer for a loss at
+    another under the Standing Ledger rules? Builds a two-node ledger and runs it with and
+    without the claimed cover. Checks same basin, like for like, an irreplaceable target,
+    persisted gain (degrade-then-restore earns nothing) and over-claiming; gives a verdict,
+    the admissible amount and the ledger rows behind each finding. SCREENING ONLY: not an
+    audit, a rating or legal advice; readings are taken as given. Free rail."""
+    return await _run({"action": "screen_claim", "claim": claim})
+
+
+@mcp.tool(annotations=PURE)
 async def describe_method() -> Dict[str, Any]:
-    """Describe the method: formulas, constants, declared defaults, statuses, the seven
+    """Describe the method: formulas, constants, declared defaults, statuses, the
     invariants, citations and limits. Call first. Free rail."""
     return await _run({"action": "describe_method"})
 

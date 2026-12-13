@@ -4,7 +4,7 @@
 
 > **NOTICE.** Any real funding pool needs legal review before money moves. This software holds, moves and releases no funds. It computes ecological measures and simulates pool rules. Viridis builds and licenses software only. Viridis never runs a co-op, holds funds or sells financial products.
 
-**Status:** v0.1.0. Private working repository with the Apache-2.0 license. Not peer reviewed. The D-Score is under journal review. The intelligence bound is a **conjecture**, and every output that uses it says so.
+**Status:** v0.3.0. Public repository under the Apache-2.0 license. Not peer reviewed. The D-Score is under journal review. The intelligence bound is a **conjecture**, and every output that uses it says so.
 
 ## What it does
 
@@ -14,8 +14,10 @@
 | **Complexity-capacity term** | An optional thermodynamic ceiling, B = P D\* / (k_B T ln 2), where P is the site's photosynthetic power. C is the connectivity-limited capacity, and C never exceeds B. There is also a *compute-parity* restatement: the watts at which a computer at the Landauer limit would have the same ceiling. **All of this is a conjecture.** |
 | **Verification hook** (`make_receipt`, `verify_receipt`) | Sealed receipts that hold the normalized inputs, a SHA-256 digest of those inputs, the method version and the result. Anyone can re-run a receipt offline and get byte-identical output. A receipt can optionally bind a VergeCommon public project, read with a public GET only. |
 | **Pool design** (`simulate_pool`) | A schema and simulator for pledges, milestone releases and outcome-linked releases. Accounting uses integer minor units: releases plus remaining balance always equal pledges, and nothing is released without a met rule. It is a model only. There is no payment code. |
-| **MCP server** (`vef-mcp`) | Five read-only tools: `value_site`, `explain_valuation`, `verify_receipt`, `simulate_pool`, `describe_method`. Runs over stdio or Streamable HTTP. Agents can start from [`llms.txt`](llms.txt) and [`AGENTS.md`](AGENTS.md). |
-| **Viridis fleet mount** (`adapters/mcp_server.py`) | The same five tools, packaged for the Viridis agent gateway at `/eco-funding/mcp`, as a declared **free rail**. Success envelopes teach `next_steps` edges to the notary, regulatory-radar and ghg-ledger mounts. It passes the fleet's admission invariants AA1–AA7 (`tests/test_fleet_admission.py`). See [`deploy/fleet/MOUNT.md`](deploy/fleet/MOUNT.md). |
+| **Standing Ledger** (`simulate_ledger`) | An accounting simulation that keeps standing complexity on the books. Nodes (ecological or economic, on one ledger) sit in basins. Complexity standing at baseline is never assigned. Gain is recognised only after it persists. A node drawn below its recognised level carries a shortfall, and each period *shortfall = applied cover + open obligation*. Cover comes only from recognised gain in the same basin and the same or a higher condition class, and never for an irreversible node. The integer rules are machine-checked in Lean 4 ([`proofs/`](proofs/README.md)). |
+| **Claim screen** (`screen_claim`) | Checks a cover claim (schema `vef-claim/0.1`): may gain at one node answer for a loss at another? It runs the Standing Ledger on the two nodes with and without the claimed cover and reports same basin, like for like, an irreplaceable target, persisted gain (degrading and restoring earns nothing) and over-claiming, with a verdict and the admissible amount. Screening only: not an audit, a rating or legal advice. |
+| **MCP server** (`vef-mcp`) | Seven read-only tools: `value_site`, `explain_valuation`, `verify_receipt`, `simulate_pool`, `simulate_ledger`, `screen_claim`, `describe_method`. Runs over stdio or Streamable HTTP. Agents can start from [`llms.txt`](llms.txt) and [`AGENTS.md`](AGENTS.md). |
+| **Viridis fleet mount** (`adapters/mcp_server.py`) | The same seven tools, packaged for the Viridis agent gateway at `/eco-funding/mcp`, as a declared **free rail**. Success envelopes teach `next_steps` edges to the notary, regulatory-radar and ghg-ledger mounts. It passes the fleet's admission invariants AA1–AA7 (`tests/test_fleet_admission.py`). See [`deploy/fleet/MOUNT.md`](deploy/fleet/MOUNT.md). |
 
 ## Quick start
 
@@ -24,9 +26,10 @@ pip install -e ".[mcp,dev]"          # the core itself uses only the Python stan
 vef value examples/data/woodland_site.json
 vef receipt examples/data/woodland_site.json > receipt.json && vef verify receipt.json
 vef simulate examples/data/woodland_pool.json
+vef ledger examples/data/valley_ledger_SYNTHETIC.json
 vef-mcp                                # MCP over stdio
 vef-mcp --transport streamable-http --port 8765   # MCP at http://127.0.0.1:8765/mcp
-pytest                                 # full suite, including all seven invariants
+pytest                                 # full suite, including all eight invariants
 ```
 
 ```python
@@ -49,6 +52,7 @@ The worked example is [`examples/woodland_valuation.ipynb`](examples/woodland_va
 | 5 | No money movement: no payment SDKs, private keys, wallet code or token minting | `tests/test_invariant_5_no_money.py` |
 | 6 | Read-only externally: public GET reads only; nothing written anywhere | `tests/test_invariant_6_read_only.py` |
 | 7 | Honest labels: outputs that use the intelligence bound say "conjecture" | `tests/test_invariant_7_labels.py` |
+| 8 | Standing Ledger: standing complexity stays on the books; only gain that persists is recognised; shortfall = applied cover + open obligation, like for like and in basin; irreversible nodes are never covered | `tests/test_invariant_8_standing_ledger.py`, `proofs/StandingLedger.lean` |
 
 [`docs/INVARIANTS.md`](docs/INVARIANTS.md) explains how each invariant is enforced in code as well as tested.
 
@@ -57,6 +61,7 @@ The worked example is [`examples/woodland_valuation.ipynb`](examples/woodland_va
 - [`METHOD.md`](METHOD.md): the math, constants, uncertainty propagation and citations.
 - [`LIMITS.md`](LIMITS.md): what the numbers do and do not mean. Read it before using a number to make a decision.
 - [`AGENTS.md`](AGENTS.md): for coding agents and for agents that call the tools.
+- [`proofs/README.md`](proofs/README.md): the Lean 4 proofs of the Standing Ledger rules, and what they do and do not establish.
 - [`CHANGELOG.md`](CHANGELOG.md)
 
 ## Where it fits

@@ -1,4 +1,4 @@
-"""Command line: ``vef value|receipt|verify|simulate|describe``. Output is canonical JSON."""
+"""Command line: ``vef value|receipt|verify|simulate|ledger|describe``. Output is canonical JSON."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from typing import Any
 from .canonical import canonical_dumps, loads_decimal
 from .explain import describe_method, explain_valuation
 from .inputs import SiteInputError
+from .ledger import LedgerSpecError, simulate_ledger
 from .pool import PoolSpecError, simulate_pool
 from .receipt import make_receipt, verify_receipt
 from .valuation import value_site
@@ -32,6 +33,8 @@ def main(argv: list[str] | None = None) -> int:
     sim = sub.add_parser("simulate", help="simulate a pool (vef-pool/0.1 JSON)")
     sim.add_argument("pool")
     sim.add_argument("observations", nargs="?")
+    led = sub.add_parser("ledger", help="simulate a Standing Ledger (vef-ledger/0.1 JSON)")
+    led.add_argument("path", help='JSON file with "ledger", "readings" and "covers", or - for stdin')
     sub.add_parser("describe", help="describe the method")
     args = parser.parse_args(argv)
 
@@ -47,9 +50,14 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "simulate":
             observations = _load(args.observations) if args.observations else None
             out = simulate_pool(_load(args.pool), observations)
+        elif args.command == "ledger":
+            doc = _load(args.path)
+            if not isinstance(doc, dict) or "ledger" not in doc:
+                raise LedgerSpecError('expected an object with "ledger", "readings" and "covers"')
+            out = simulate_ledger(doc["ledger"], doc.get("readings"), doc.get("covers"))
         else:
             out = describe_method()
-    except (SiteInputError, PoolSpecError, ValueError, ArithmeticError, OSError) as exc:
+    except (SiteInputError, PoolSpecError, LedgerSpecError, ValueError, ArithmeticError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     print(canonical_dumps(out))

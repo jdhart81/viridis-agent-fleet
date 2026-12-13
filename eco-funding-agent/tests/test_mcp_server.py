@@ -1,4 +1,4 @@
-"""MCP server: exactly five read-only tools, working over in-process calls, stdio and
+"""MCP server: exactly six read-only tools, working over in-process calls, stdio and
 Streamable HTTP."""
 
 from __future__ import annotations
@@ -24,7 +24,8 @@ from mcp.client.streamable_http import streamable_http_client  # noqa: E402
 from viridis_eco_funding.mcp_server import TOOL_NAMES, build_server, main  # noqa: E402
 from viridis_eco_funding.vergecommon import ReadOnlyVergeCommonClient  # noqa: E402
 
-EXPECTED = {"value_site", "explain_valuation", "verify_receipt", "simulate_pool", "describe_method"}
+EXPECTED = {"value_site", "explain_valuation", "verify_receipt", "simulate_pool", "simulate_ledger",
+            "screen_claim", "describe_method"}
 
 
 def call(server, name, args):
@@ -37,7 +38,7 @@ def payload(result):
     return json.loads(result.content[0].text)
 
 
-def test_exactly_the_five_tools():
+def test_exactly_the_six_tools():
     tools = asyncio.run(build_server().list_tools())
     assert {t.name for t in tools} == EXPECTED == set(TOOL_NAMES)
 

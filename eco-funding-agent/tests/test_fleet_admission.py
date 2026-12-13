@@ -77,6 +77,10 @@ def test_AA4_every_success_envelope_teaches_edges(action, woodland_site, example
         "verify_receipt": {"receipt": receipt},
         "simulate_pool": {"pool": example_pool, "observations": [{"period": 0, "receipt": receipt}]},
         "describe_method": {},
+        "simulate_ledger": {key: value for key, value in json.loads(
+            (ROOT / "examples" / "data" / "valley_ledger_SYNTHETIC.json").read_text()).items()},
+        "screen_claim": json.loads(
+            (ROOT / "examples" / "data" / "wetland_claim_SYNTHETIC.json").read_text()),
     }
     out = asyncio.run(core.process({"action": action, **payloads[action]}))
     assert out["status"] == "ok", out
@@ -132,7 +136,7 @@ def test_value_site_binding_uses_injected_read_only_client(woodland_site, synthe
     assert verified["result"]["valid"] is True
 
 
-def test_adapter_loads_like_the_gateway_and_lists_five_read_only_tools():
+def test_adapter_loads_like_the_gateway_and_lists_six_read_only_tools():
     pytest.importorskip("mcp")
     for name in [m for m in list(sys.modules) if m == "src" or m.startswith("src.")]:
         del sys.modules[name]

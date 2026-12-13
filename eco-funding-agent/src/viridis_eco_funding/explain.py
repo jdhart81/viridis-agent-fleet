@@ -18,6 +18,7 @@ from .constants import (
     HDFM_KERNEL_ALPHA,
     HDFM_KERNEL_SCALE_M,
     METHOD_VERSION,
+    LEDGER_SCHEMA,
     POOL_SCHEMA,
     RAREFACTION_REFERENCE_OBSERVATIONS,
     RAREFACTION_REFERENCE_SPECIES,
@@ -98,7 +99,8 @@ def describe_method() -> dict[str, Any]:
     """Static description of the method, constants, defaults, invariants and citations."""
     return to_canonical_data({
         "method_version": METHOD_VERSION,
-        "schemas": {"site": SITE_SCHEMA, "receipt": RECEIPT_VERSION, "pool": POOL_SCHEMA},
+        "schemas": {"site": SITE_SCHEMA, "receipt": RECEIPT_VERSION, "pool": POOL_SCHEMA,
+                    "ledger": LEDGER_SCHEMA},
         "explanation": (
             "viridis-eco-funding values a site's ecological complexity as K = D* x ECA "
             "(complexity-hectares): data richness D* (the published D-Score, optionally blended "
@@ -120,6 +122,9 @@ def describe_method() -> dict[str, Any]:
             "stated_bound": "B = P D* / (k_B T ln 2)   [bits/s]   (conjecture)",
             "complexity_capacity": "C = min(B, P (ECA / A_v) D* / (k_B T ln 2), rho B_obs)   (conjecture)",
             "compute_parity": "W_eq = C k_B (300 K) ln 2   [W]   (conjecture)",
+            "ledger_recognised_level": "w_t = max(w_(t-1), min(x_(t-V) .. x_t))   [micro complexity-ha]",
+            "ledger_gain": "G = w - baseline;  reserve = floor(G x reserve_bps / 10000)",
+            "ledger_balance": "shortfall = max(0, w - x) = applied cover + open obligation",
         },
         "statuses": {
             "published method": "D-Score (MEE submission), rarefaction, ECA",
@@ -154,6 +159,9 @@ def describe_method() -> dict[str, Any]:
             "I5 no money movement: no payment SDKs, private keys, wallets or token minting",
             "I6 read-only externally: only public GET reads; nothing is written to any service",
             "I7 honest labels: outputs that use the intelligence bound say 'conjecture'",
+            "I8 standing ledger: standing complexity stays on the books; only gain that persists is "
+            "recognised; shortfall = applied cover + open obligation, like for like and in basin; "
+            "irreversible nodes are never covered (rules L1-L7, machine-checked in Lean 4)",
         ],
         "citations": [
             "Hart, J. D. (2026). D-Score: a composite, open-data biodiversity index validated across a "

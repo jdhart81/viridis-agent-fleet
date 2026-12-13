@@ -6,7 +6,7 @@ Method version: vef-method/0.1.0. Fleet endpoint: https://mcp.viridisconservatio
 
 ## Start here
 
-- [README](README.md): what it does, quick start, the seven invariants
+- [README](README.md): what it does, quick start, the eight invariants
 - [AGENTS.md](AGENTS.md): how to call the tools and the rules for repeating their outputs
 - [METHOD.md](METHOD.md): every formula, constant, uncertainty and citation
 - [LIMITS.md](LIMITS.md): what the numbers do and do not mean
@@ -18,15 +18,19 @@ Method version: vef-method/0.1.0. Fleet endpoint: https://mcp.viridisconservatio
 - explain_valuation: a step-by-step explanation of each quantity's formula, inputs, units, uncertainty and status
 - verify_receipt: re-run a receipt offline and check its digests (shows reproducibility, not truth of inputs)
 - simulate_pool: simulate pledges and release rules (schema vef-pool/0.1); simulation only
+- simulate_ledger: run the Standing Ledger (schema vef-ledger/0.1) over ecological and economic nodes in basins; standing complexity stays on the books, only gain that persists is recognised, and shortfall = applied cover + open obligation; accounting simulation only
+- screen_claim: screen a cover claim (schema vef-claim/0.1): may gain at one node answer for a loss at another under the Standing Ledger rules; gives a verdict, the admissible amount and the ledger rows behind each finding; screening only
 
 ## Examples
 
 - [Woodland valuation notebook](examples/woodland_valuation.ipynb): one VergeCommon woodland project (synthetic record) valued, explained, receipted, verified and pooled
 - [Example site](examples/data/woodland_site.json)
 - [Example pool](examples/data/woodland_pool.json)
+- [Example ledger](examples/data/valley_ledger_SYNTHETIC.json): a synthetic valley with old growth, a plantation, a restored woodland, a farm and a mill
 
 ## Optional
 
 - [Fleet mount kit](deploy/fleet/MOUNT.md): gateway wiring, registry manifest, quickstart
 - [Invariants and how each is enforced](docs/INVARIANTS.md)
+- [Lean 4 proofs of the Standing Ledger rules](proofs/README.md)
 - [Changelog](CHANGELOG.md)
