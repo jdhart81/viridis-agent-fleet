@@ -214,9 +214,10 @@ async def watch_changes(jurisdiction: Optional[str] = None,
     is a text difference on an official page, not a legal determination.
 
     On the hosted server this tool comes with a monthly seat ($19 Starter
-    Seat at /seats): it is not part of the free calls and is not sold per
-    call. Without a seat, monitor_changes lists the curated effective dates
-    and deadlines on the free calls. Self-hosted, it runs without a seat.
+    Seat at /seats): it is not part of the free calls. Without a seat it can
+    be paid per call ($0.25 over x402 at /x402/regulatory-radar/watch_changes),
+    and monitor_changes lists the curated effective dates and deadlines on the
+    free calls. Self-hosted, it runs without a seat.
 
     Example arguments: {"jurisdiction": "california", "since": 0}"""
     return await _run({"action": "watch_changes",

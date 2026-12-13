@@ -194,3 +194,11 @@ def test_footprint_prompt_never_swaps_in_another_region():
     assert "do not calculate with another region" in text
     assert "keep that line indeterminate" in text
     assert "region you used instead" not in text
+
+
+def test_radar_says_20_a_month_others_keep_100():
+    radar = starters.INSTRUCTIONS["regulatory-radar"]
+    assert "(up to 20 a month)" in radar and "(up to 100 a month)" not in radar
+    assert "not part of the free calls" in radar      # spec check SEAT_PHRASE
+    for name in ("ghg-ledger", "disclosure-compiler"):
+        assert "(up to 100 a month)" in starters.INSTRUCTIONS[name]
