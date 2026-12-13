@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (2026-12-13)
+
+- **Rule change, L5: economic gain never covers an ecological shortfall.** Until now a cover from an economic node to an ecological one was accepted whenever basin and class allowed it, which let an economy answer for lost habitat. `coverOK` in `proofs/StandingLedger.lean` and `ledger/core.py` now refuse it; ecological gain may still answer for an economic shortfall under the other rules. New theorem `economic_cannot_cover_ecological`; `like_for_like_forever` now covers it over any history; new vector C7. Lean axioms: `propext`, `Quot.sound` only. The claim screen reports it as a finding. This narrows what was proved in the public record on 2026-12-12 (`P29.LikeForLikeCover`), which did not model node kinds; nothing proved there becomes false.
+- **Draft economic readings, `vef-econ/0.1`:** `ledger/economic.py` reads a place's economy as the effective number of 2-digit NAICS sectors from US Census ZIP Business Patterns, with one suppression rule for every year. Example data and ledger for three Mad River Valley ZIP codes, 2012 to 2023; `tests/test_economic_readings.py`.
+- Valuation method `vef-method/0.1.0` and every existing receipt are unchanged.
+
 ## 0.3.0 (2026-12-12)
 
 Claim screen (schema `vef-claim/0.1`). Additive: no valuation formula, constant or default changed, so `vef-method/0.1.0` and every existing receipt are unaffected, and the ledger rules are unchanged.

@@ -48,9 +48,9 @@ NODE_VECTORS = [  # (V, cap, baseline, readings, (h, w, x))
 ]
 
 
-def acct(w, x, base, cls, basin, repl):
+def acct(w, x, base, cls, basin, repl, kind=0):
     return {"node": {"h": w, "w": w, "win": [x], "x": x}, "base": base, "cls": cls,
-            "basin": basin, "repl": repl, "cover": 0, "out": 0}
+            "basin": basin, "kind": kind, "repl": repl, "cover": 0, "out": 0}
 
 
 COVER_VECTORS = [  # (source, target, amount, (source.out, target.cover)); H = 50, reserve 1000 bps
@@ -60,6 +60,7 @@ COVER_VECTORS = [  # (source, target, amount, (source.out, target.cover)); H = 5
     (acct(200, 200, 100, 5, 1, 10), acct(100, 60, 100, 5, 1, 300), 40, (0, 0)),
     (acct(200, 200, 100, 5, 1, 10), acct(300, 100, 100, 3, 1, 10), 91, (0, 0)),
     (acct(200, 200, 100, 5, 1, 10), acct(100, 60, 100, 3, 1, 10), 41, (0, 0)),
+    (acct(200, 200, 100, 5, 1, 10, kind=1), acct(100, 60, 100, 3, 1, 10), 40, (0, 0)),  # C7
 ]
 
 
@@ -82,7 +83,8 @@ def test_proof_file_is_complete_and_carries_the_same_vectors():
     assert not re.search(r"(?m)^\s*axiom\b", text)
     for name in ("no_gain_below_baseline", "step_persistence", "run_ceiling",
                  "irreversible_forever", "like_for_like_forever", "ledger_double_entry",
-                 "clean_ledger_balances", "no_overspend", "no_overcover", "gain_split"):
+                 "clean_ledger_balances", "no_overspend", "no_overcover", "gain_split",
+                 "economic_cannot_cover_ecological"):
         assert f"theorem {name}" in text, name
         assert f"#print axioms {name}" in text, name
     for vesting, cap, baseline, readings, _ in NODE_VECTORS:
@@ -501,3 +503,23 @@ def test_mcp_tool_and_cli(capsys):
     assert main(["ledger", str(DATA / "valley_ledger_SYNTHETIC.json")]) == 0
     printed = json.loads(capsys.readouterr().out)
     assert printed["final"] == out["final"]
+
+
+def test_economic_gain_never_covers_ecological_loss():
+    """L5, same kind: the economy balances against the ecological ledger. A farm's or a
+    town's recognised gain cannot retire a woodland's shortfall, whatever the classes."""
+    spec = {"schema": "vef-ledger/0.1", "ledger_id": "kinds", "horizon_periods": 4,
+            "basins": [{"id": "b", "vesting_periods": 1, "restoration_horizon_periods": 50}],
+            "nodes": [
+                {"id": "town", "basin": "b", "kind": "economic", "condition_class": 5,
+                 "baseline_k": 10, "replacement_periods": 5},
+                {"id": "woods", "basin": "b", "kind": "ecological", "condition_class": 3,
+                 "baseline_k": 10, "replacement_periods": 20}]}
+    readings = [{"id": f"t{p}", "period": p, "node": "town", "k": 14} for p in (1, 2, 3, 4)] + \
+               [{"id": f"w{p}", "period": p, "node": "woods", "k": 8} for p in (3, 4)]
+    covers = [{"id": "c", "period": 4, "from": "town", "to": "woods", "amount_k": 1}]
+    from viridis_eco_funding import simulate_ledger
+    result = simulate_ledger(spec, readings, covers)
+    assert result["covers"][0]["accepted"] is False
+    assert "economic gain never answers" in result["covers"][0]["reason"]
+    assert all(result["invariants"].values())

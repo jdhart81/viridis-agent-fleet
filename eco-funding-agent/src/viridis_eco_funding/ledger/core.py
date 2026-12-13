@@ -88,6 +88,9 @@ def open_obligation(acct: dict[str, Any]) -> int:
 def cover_refusal(horizon: int, reserve_bps: int, src: dict[str, Any], dst: dict[str, Any],
                   amount: int) -> str:
     """Why a cover is refused, or "" if it is allowed (Lean: ``coverOK``)."""
+    if dst.get("kind", 0) == 0 and src.get("kind", 0) != 0:
+        return ("economic gain never answers for an ecological shortfall: the economy "
+                "balances against the ecological ledger")
     if src["basin"] != dst["basin"]:
         return "source and target are in different basins"
     if dst["cls"] > src["cls"]:

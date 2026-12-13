@@ -43,6 +43,7 @@ Rules for calling agents:
 7. Pool rules reward improvement only (comparators `>=` and `>`; outcome target above baseline). Receipt-backed rules need the pool's `site_id` and `calendar`. A receipt counts once, and only in the period that contains its `observed_at` date.
 8. **Standing Ledger outputs are complexity units.** Never call recognised gain, cover or an open obligation a price, a claim or a financial product, and never describe a cover as something bought or sold. Say which readings were hypothetical and which came from receipts. A balanced basin means the books balance under the rules; it does not mean the readings are true.
 9. **A claim screen is not a certification.** An `admissible` verdict means the claim passes the ledger rules for the readings given. It does not verify any reading, does not establish ecological equivalence beyond basin and condition class, and does not rate or certify any credit, offset or contract. Say so whenever you repeat a verdict.
+10. **Economic gain never answers for ecological loss.** The ledger refuses it (rule L5). Economic readings from `vef-econ/0.1` are a draft in effective sectors, not complexity-hectares; say so when you repeat one.
 
 ## Changing the code
 
@@ -65,4 +66,4 @@ Hard boundaries. Each one is a test, and none is negotiable without an explicit 
 
 Fleet: `adapters/mcp_server.py` must keep loading under the gateway's pinned `mcp==1.28.1`. It exposes module-level `mcp` and `agent`, and `deploy/fleet/gateway_check.py` emulates the mount. Keep `agent.yaml`, `deploy/fleet/server.json` and `__version__` in lockstep; `tests/test_fleet_admission.py` checks this.
 
-Layout: `fleet.py` (gateway core, envelopes, next_steps), `inputs.py` (schema), `dscore.py`, `soil.py`, `connectivity.py`, `bound.py`, `valuation.py` (core), `explain.py`, `receipt.py`, `vergecommon.py`, `pool/`, `ledger/` (`core.py` proved rules, `schema.py`, `engine.py`, `measures.py`, `screen.py` claim screen), `mcp_server.py`, `cli.py`; `proofs/` holds the Lean 4 file.
+Layout: `fleet.py` (gateway core, envelopes, next_steps), `inputs.py` (schema), `dscore.py`, `soil.py`, `connectivity.py`, `bound.py`, `valuation.py` (core), `explain.py`, `receipt.py`, `vergecommon.py`, `pool/`, `ledger/` (`core.py` proved rules, `schema.py`, `engine.py`, `measures.py`, `screen.py` claim screen, `economic.py` draft economic readings), `mcp_server.py`, `cli.py`; `proofs/` holds the Lean 4 file.

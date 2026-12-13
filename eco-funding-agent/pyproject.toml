@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "viridis-eco-funding"
-version = "0.3.0"
+version = "0.4.0"
 description = "Open tools for humans and AI agents to value, verify and model pooled funding for ecosystem complexity (D-Score + intelligence-bound conjecture). Read-only; no money movement."
 readme = "README.md"
 requires-python = ">=3.11"

@@ -8,7 +8,7 @@ Ecological complexity valuation for agents and people: D-Score x equivalent conn
 |---|---|
 | Registry name | `io.github.jdhart81/eco-funding` |
 | Endpoint (Streamable HTTP) | `https://mcp.viridisconservation.com/eco-funding/mcp` |
-| Version | 0.3.1 |
+| Version | 0.4.1 |
 | Tools | 7 |
 | Source | [`eco-funding-agent/`](../../eco-funding-agent/) |
 

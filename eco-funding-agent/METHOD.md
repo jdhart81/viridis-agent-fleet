@@ -178,7 +178,7 @@ A cover of amount a from node s to node d is accepted only if all of these hold:
 | L2 Backed recognition | w_n(t) <= max(w_n(t-1), x_n(t)): a newly recognised level is never above what stands now. |
 | L3 Persistence | If w rose at t, the last V + 1 effective readings are all at or above the new w. |
 | L4 Double entry | Per node, S = applied cover + open and G = reserve + assigned + assignable. Across the ledger, total assigned = total cover, for any sequence of cover attempts. |
-| L5 Like for like, in basin | No cover from a lower condition class or from another basin. If every other node is of a lower class, or in another basin, a node's cover never changes, whatever is attempted. |
+| L5 Like for like, in basin | No cover from a lower condition class or from another basin, and economic gain never covers an ecological shortfall (the economy balances against the ecological ledger; ecological gain may still answer for an economic shortfall under the other rules). If every other node is of a lower class, in another basin, or economic while the node is ecological, a node's cover never changes, whatever is attempted. |
 | L6 Irreversibles | If replacement_periods exceeds the restoration horizon, the node's cover is zero for ever: only its own regrowth meets the obligation. |
 | L7 Gain ceiling | With ceiling c, h_n(t) <= h_n(t-1) + c, so h_n(t) <= baseline + t x c. |
 
@@ -209,3 +209,12 @@ A basin is **balanced** in a period when its open obligation is zero. A basin wi
 13. Wolpert, D. H. (2019). The stochastic thermodynamics of computation. *Journal of Physics A* 52, 193001; and Wolpert, D. H. (2015), *Extending Landauer's bound from bit erasure to arbitrary computation*, arXiv:1508.05319.
 14. Finn, J. T. (1976). Measures of ecosystem structure and function derived from analysis of flows. *Journal of Theoretical Biology* 56, 363-380.
 15. Ulanowicz, R. E., Goerner, S. J., Lietaer, B. & Gomez, R. (2009). *Ecological Complexity* 6, 27-36 (resilience, efficiency and information theory in flow networks).
+
+
+## 8. Economic node readings (vef-econ/0.1, draft)
+
+`ledger/economic.py` reads an economic node from free public data: the US Census Bureau's ZIP Business Patterns. The reading is the **effective number of sectors**, the Hill number of order 1 (exponential of Shannon entropy) of establishment counts across 2-digit NAICS sectors in one ZIP code.
+
+One suppression rule applies to every year: a sector counts on its own only if it has at least 3 establishments that year; all other establishments, including anything Census withheld, form one pooled group. Census began withholding small cells in 2018, so without the rule a small town's raw sector count drops by a third that year although nothing happened.
+
+The reading measures the variety of business kinds only: not size, wages, ownership or resilience, and nothing ecological. Its unit is effective sectors, not complexity-hectares, so economic and ecological readings are never compared directly; rule L5 stops economic gain from covering an ecological shortfall. Example: `examples/data/mrv_economy_ledger.json` (three Mad River Valley ZIP codes, 2012 to 2023).
