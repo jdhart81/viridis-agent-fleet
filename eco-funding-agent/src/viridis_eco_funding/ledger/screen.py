@@ -126,6 +126,9 @@ def screen_claim(claim: Any) -> dict[str, Any]:
     horizon_t = basins[dst["basin"]]["restoration_horizon_periods"]
 
     findings = [
+        {"rule": "L5", "check": "economic gain never answers for ecological loss",
+         "passed": not (dst["kind"] == "ecological" and src["kind"] != "ecological"),
+         "evidence": f"source kind {src['kind']}, target kind {dst['kind']}"},
         {"rule": "L5", "check": "same basin", "passed": src["basin"] == dst["basin"],
          "evidence": f"source basin {src['basin']}, target basin {dst['basin']}"},
         {"rule": "L5", "check": "like for like (source class at least the target's)",
@@ -148,7 +151,7 @@ def screen_claim(claim: Any) -> dict[str, Any]:
                       f"{_k(d_row['reading_units'])}, open obligation "
                       f"{_k(d_row['open_obligation_units'])} complexity-ha")},
     ]
-    structural = all(f["passed"] for f in findings[:3])
+    structural = all(f["passed"] for f in findings[:4])
     admissible_units = (min(s_row["assignable_units"], d_row["open_obligation_units"])
                         if structural else 0)
     findings.append({

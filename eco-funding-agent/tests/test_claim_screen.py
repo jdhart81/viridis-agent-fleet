@@ -142,3 +142,9 @@ def test_notice_and_vocabulary():
     text = canonical_dumps(r)
     for pattern in FORBIDDEN:
         assert not re.search(pattern, text, flags=re.IGNORECASE), pattern
+
+
+def test_economic_source_cannot_answer_for_ecological_loss():
+    r = screen_claim(claim(source__kind="economic"))
+    assert r["verdict"] == "not admissible" and r["admissible_units"] == 0
+    assert "economic gain never answers for ecological loss" in failed(r)

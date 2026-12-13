@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: If you use this software, please cite it and the D-Score method it implements.
 title: "viridis-eco-funding: open tools to value, verify and model pooled funding for ecosystem complexity"
-version: 0.3.0
+version: 0.4.0
 date-released: 2026-11-07
 license: Apache-2.0
 authors:

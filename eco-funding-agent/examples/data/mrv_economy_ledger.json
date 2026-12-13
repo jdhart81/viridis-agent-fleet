@@ -1,0 +1,176 @@
+{
+ "ledger": {
+  "schema": "vef-ledger/0.1",
+  "ledger_id": "mrv-economy-zbp",
+  "name": "Mad River Valley local economies, Census ZBP 2012-2023 (draft economic method vef-econ/0.1; readings in effective sectors). Periods 1-6 are the 2014, 2016, 2018, 2020, 2022 and 2023 releases.",
+  "horizon_periods": 6,
+  "period_label": "ZBP release",
+  "reserve_bps": 1000,
+  "basins": [
+   {
+    "id": "mad-river",
+    "name": "Mad River Valley",
+    "vesting_periods": 2,
+    "restoration_horizon_periods": 50
+   }
+  ],
+  "nodes": [
+   {
+    "id": "waitsfield",
+    "name": "Waitsfield local economy (ZIP 05673)",
+    "basin": "mad-river",
+    "kind": "economic",
+    "condition_class": 3,
+    "baseline_k": 12.186,
+    "replacement_periods": 5
+   },
+   {
+    "id": "warren",
+    "name": "Warren local economy (ZIP 05674)",
+    "basin": "mad-river",
+    "kind": "economic",
+    "condition_class": 3,
+    "baseline_k": 9.05,
+    "replacement_periods": 5
+   },
+   {
+    "id": "moretown",
+    "name": "Moretown local economy (ZIP 05660)",
+    "basin": "mad-river",
+    "kind": "economic",
+    "condition_class": 3,
+    "baseline_k": 5.767,
+    "replacement_periods": 5
+   }
+  ]
+ },
+ "readings": [
+  {
+   "id": "waitsfield-2014",
+   "period": 1,
+   "node": "waitsfield",
+   "k": 12.489,
+   "note": "vef-econ/0.1 from ZBP 2014"
+  },
+  {
+   "id": "waitsfield-2016",
+   "period": 2,
+   "node": "waitsfield",
+   "k": 12.352,
+   "note": "vef-econ/0.1 from ZBP 2016"
+  },
+  {
+   "id": "waitsfield-2018",
+   "period": 3,
+   "node": "waitsfield",
+   "k": 12.426,
+   "note": "vef-econ/0.1 from ZBP 2018"
+  },
+  {
+   "id": "waitsfield-2020",
+   "period": 4,
+   "node": "waitsfield",
+   "k": 12.283,
+   "note": "vef-econ/0.1 from ZBP 2020"
+  },
+  {
+   "id": "waitsfield-2022",
+   "period": 5,
+   "node": "waitsfield",
+   "k": 12.225,
+   "note": "vef-econ/0.1 from ZBP 2022"
+  },
+  {
+   "id": "waitsfield-2023",
+   "period": 6,
+   "node": "waitsfield",
+   "k": 12.203,
+   "note": "vef-econ/0.1 from ZBP 2023"
+  },
+  {
+   "id": "warren-2014",
+   "period": 1,
+   "node": "warren",
+   "k": 8.905,
+   "note": "vef-econ/0.1 from ZBP 2014"
+  },
+  {
+   "id": "warren-2016",
+   "period": 2,
+   "node": "warren",
+   "k": 9.767,
+   "note": "vef-econ/0.1 from ZBP 2016"
+  },
+  {
+   "id": "warren-2018",
+   "period": 3,
+   "node": "warren",
+   "k": 9.303,
+   "note": "vef-econ/0.1 from ZBP 2018"
+  },
+  {
+   "id": "warren-2020",
+   "period": 4,
+   "node": "warren",
+   "k": 7.687,
+   "note": "vef-econ/0.1 from ZBP 2020"
+  },
+  {
+   "id": "warren-2022",
+   "period": 5,
+   "node": "warren",
+   "k": 8.154,
+   "note": "vef-econ/0.1 from ZBP 2022"
+  },
+  {
+   "id": "warren-2023",
+   "period": 6,
+   "node": "warren",
+   "k": 8.469,
+   "note": "vef-econ/0.1 from ZBP 2023"
+  },
+  {
+   "id": "moretown-2014",
+   "period": 1,
+   "node": "moretown",
+   "k": 5.061,
+   "note": "vef-econ/0.1 from ZBP 2014"
+  },
+  {
+   "id": "moretown-2016",
+   "period": 2,
+   "node": "moretown",
+   "k": 5.97,
+   "note": "vef-econ/0.1 from ZBP 2016"
+  },
+  {
+   "id": "moretown-2018",
+   "period": 3,
+   "node": "moretown",
+   "k": 5.772,
+   "note": "vef-econ/0.1 from ZBP 2018"
+  },
+  {
+   "id": "moretown-2020",
+   "period": 4,
+   "node": "moretown",
+   "k": 5.972,
+   "note": "vef-econ/0.1 from ZBP 2020"
+  },
+  {
+   "id": "moretown-2022",
+   "period": 5,
+   "node": "moretown",
+   "k": 6.197,
+   "note": "vef-econ/0.1 from ZBP 2022"
+  },
+  {
+   "id": "moretown-2023",
+   "period": 6,
+   "node": "moretown",
+   "k": 6.241,
+   "note": "vef-econ/0.1 from ZBP 2023"
+  }
+ ],
+ "covers": []
+}

@@ -22,7 +22,7 @@ from .pool import LEGAL_NOTICE, PoolSpecError, simulate_pool
 from .receipt import make_receipt, receipt_text, verify_receipt
 from .valuation import value_site
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = [
     "CLAIM_NOTICE",

@@ -212,6 +212,7 @@ def simulate_ledger(ledger_spec: Any, readings: Any = None, covers: Any = None) 
     accounts: dict[str, dict[str, Any]] = {
         node_id: {"node": core.init_node(spec["baseline_units"]), "base": spec["baseline_units"],
                   "cls": spec["condition_class"], "basin": basin_index[spec["basin"]],
+                  "kind": 0 if spec["kind"] == "ecological" else 1,
                   "repl": spec["replacement_periods"], "cover": 0, "out": 0}
         for node_id, spec in nodes.items()}
     checks = {"ratchet": True, "backed_recognition": True, "persistence": True,
@@ -302,6 +303,8 @@ def simulate_ledger(ledger_spec: Any, readings: Any = None, covers: Any = None) 
                     attempt["amount_units"])
                 if not reason:
                     if nodes[source]["basin"] != nodes[target]["basin"] or \
+                            (nodes[target]["kind"] == "ecological"
+                             and nodes[source]["kind"] != "ecological") or \
                             nodes[source]["condition_class"] < nodes[target]["condition_class"]:
                         checks["like_for_like_in_basin"] = False
                         raise AssertionError("Standing Ledger L5: cover is not like for like")

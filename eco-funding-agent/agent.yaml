@@ -1,5 +1,5 @@
 name: "viridis-eco-funding"
-version: "0.3.0"
+version: "0.4.0"
 description: "Ecological complexity valuation for agents and people: D-Score x equivalent connected area of verified habitat (HDFM links, GSIP soil) -> sealed, re-runnable receipts, plus pledge-pool simulation with milestone and outcome-linked release rules, and the Standing Ledger (standing complexity stays on the books; rules machine-checked in Lean 4). Read-only; no money movement; the intelligence-bound capacity term is labelled conjecture."
 pillar: "rails"
 status: "mvp"

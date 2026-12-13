@@ -229,6 +229,7 @@ theorem no_gain_below_baseline (V : Nat) (cap : Option Nat) (b : Nat)
 
 /-- A node with its ledger account.
   `base`  baseline level; `cls` condition class (higher is better); `basin` basin id;
+  `kind`  0 ecological, any other code economic;
   `repl`  replacement time in periods; `cover` cover applied to this node;
   `out`   recognised gain this node has assigned to cover other nodes. -/
 structure Acct where
@@ -236,6 +237,7 @@ structure Acct where
   base : Nat
   cls : Nat
   basin : Nat
+  kind : Nat
   repl : Nat
   cover : Nat
   out : Nat
@@ -253,11 +255,14 @@ def shortfall (a : Acct) : Nat := a.node.w - a.node.x
 def openOb (a : Acct) : Nat := shortfall a - a.cover
 
 /-- When may `amt` units of `src`'s gain cover `dst`'s shortfall?
-  Same basin; source class at least the target's; target replaceable within the basin's
+  Economic gain never answers for an ecological shortfall; same basin; source class at
+  least the target's; target replaceable within the basin's
   restoration horizon `H`; within the source's assignable gain and the target's open
   obligation. -/
 def coverOK (H r : Nat) (src dst : Acct) (amt : Nat) : Bool :=
-  decide (src.basin = dst.basin) && decide (dst.cls ≤ src.cls) && decide (dst.repl ≤ H) &&
+  decide (dst.kind ≠ 0 ∨ src.kind = 0) && decide (src.basin = dst.basin) &&
+    decide (dst.cls ≤ src.cls) &&
+    decide (dst.repl ≤ H) &&
     decide (0 < amt) && decide (amt ≤ assignable r src) && decide (amt ≤ openOb dst)
 
 def applyCover (H r : Nat) (src dst : Acct) (amt : Nat) : Acct × Acct :=
@@ -279,6 +284,15 @@ theorem other_basin_cannot_cover (H r : Nat) (src dst : Acct) (amt : Nat)
     (h : src.basin ≠ dst.basin) : applyCover H r src dst amt = (src, dst) := by
   have : coverOK H r src dst amt = false := by
     unfold coverOK; simp [h]
+  simp [applyCover, this]
+
+/-- L5c. The economy balances against the ecological ledger: economic gain never covers an
+  ecological shortfall, whatever the classes. (Ecological gain may still answer for an
+  economic shortfall in the same basin, under the other rules.) -/
+theorem economic_cannot_cover_ecological (H r : Nat) (src dst : Acct) (amt : Nat)
+    (hd : dst.kind = 0) (hs : src.kind ≠ 0) : applyCover H r src dst amt = (src, dst) := by
+  have : coverOK H r src dst amt = false := by
+    unfold coverOK; simp [hd, hs]
   simp [applyCover, this]
 
 /-- L6. Irreversibles: a node whose replacement time exceeds the restoration horizon can
@@ -369,20 +383,22 @@ def attempts (H r : Nat) (L : Ledger) (ts : List (Nat × Nat × Nat)) : Ledger :
 theorem applyCover_fst_static (H r : Nat) (s d : Acct) (amt : Nat) :
     (applyCover H r s d amt).1.node = s.node ∧ (applyCover H r s d amt).1.base = s.base ∧
     (applyCover H r s d amt).1.cls = s.cls ∧ (applyCover H r s d amt).1.basin = s.basin ∧
-    (applyCover H r s d amt).1.repl = s.repl ∧ (applyCover H r s d amt).1.cover = s.cover := by
+    (applyCover H r s d amt).1.repl = s.repl ∧ (applyCover H r s d amt).1.cover = s.cover ∧
+    (applyCover H r s d amt).1.kind = s.kind := by
   unfold applyCover; split <;> simp
 
 theorem applyCover_snd_static (H r : Nat) (s d : Acct) (amt : Nat) :
     (applyCover H r s d amt).2.node = d.node ∧ (applyCover H r s d amt).2.base = d.base ∧
     (applyCover H r s d amt).2.cls = d.cls ∧ (applyCover H r s d amt).2.basin = d.basin ∧
-    (applyCover H r s d amt).2.repl = d.repl ∧ (applyCover H r s d amt).2.out = d.out := by
+    (applyCover H r s d amt).2.repl = d.repl ∧ (applyCover H r s d amt).2.out = d.out ∧
+    (applyCover H r s d amt).2.kind = d.kind := by
   unfold applyCover; split <;> simp
 
 /-- Cover attempts never change a node's physical state or its static attributes. -/
 theorem attempt_static (H r : Nat) (L : Ledger) (t : Nat × Nat × Nat) (k : Nat) :
     (attempt H r L t k).node = (L k).node ∧ (attempt H r L t k).base = (L k).base ∧
     (attempt H r L t k).cls = (L k).cls ∧ (attempt H r L t k).basin = (L k).basin ∧
-    (attempt H r L t k).repl = (L k).repl := by
+    (attempt H r L t k).repl = (L k).repl ∧ (attempt H r L t k).kind = (L k).kind := by
   unfold attempt
   split
   · simp
@@ -391,9 +407,9 @@ theorem attempt_static (H r : Nat) (L : Ledger) (t : Nat × Nat × Nat) (k : Nat
     have a := applyCover_fst_static H r (L t.1) (L t.2.1) t.2.2
     have b := applyCover_snd_static H r (L t.1) (L t.2.1) t.2.2
     by_cases hk2 : k = t.2.1
-    · subst hk2; simp [b.1, b.2.1, b.2.2.1, b.2.2.2.1, b.2.2.2.2.1]
+    · subst hk2; simp [b.1, b.2.1, b.2.2.1, b.2.2.2.1, b.2.2.2.2.1, b.2.2.2.2.2.2]
     · by_cases hk1 : k = t.1
-      · subst hk1; simp [hk2, a.1, a.2.1, a.2.2.1, a.2.2.2.1, a.2.2.2.2.1]
+      · subst hk1; simp [hk2, a.1, a.2.1, a.2.2.1, a.2.2.2.1, a.2.2.2.2.1, a.2.2.2.2.2.2]
       · simp [hk1, hk2]
 
 /-- The cover on node `j` changes only when `j` is the target of an accepted attempt. -/
@@ -410,7 +426,7 @@ theorem attempt_cover (H r : Nat) (L : Ledger) (t : Nat × Nat × Nat) (j : Nat)
     · by_cases hj1 : j = t.1
       · subst hj1
         have a := applyCover_fst_static H r (L t.1) (L t.2.1) t.2.2
-        simp [hj2, a.2.2.2.2.2]
+        simp [hj2, a.2.2.2.2.2.1]
       · simp [hj1, hj2]
 
 /-- **Irreversibles, over any history.** If node `j`'s replacement time exceeds the
@@ -424,7 +440,7 @@ theorem irreversible_forever (H r : Nat) (ts : List (Nat × Nat × Nat)) :
   | cons t ts ih =>
     intro L j hj
     have hs := attempt_static H r L t j
-    have hrepl : H < (attempt H r L t j).repl := by rw [hs.2.2.2.2]; exact hj
+    have hrepl : H < (attempt H r L t j).repl := by rw [hs.2.2.2.2.1]; exact hj
     have h1 := ih (attempt H r L t) j hrepl
     have h2 : (attempt H r L t j).cover = (L j).cover := by
       rw [attempt_cover]
@@ -435,23 +451,26 @@ theorem irreversible_forever (H r : Nat) (ts : List (Nat × Nat × Nat)) :
     rw [h1, h2]
 
 /-- **Like for like, over any history.** If every other node in the ledger is of a lower
-  condition class than `j`, or sits in another basin, then no sequence of cover attempts
+  condition class than `j`, sits in another basin, or is economic while `j` is ecological,
+  then no sequence of cover attempts
   changes the cover on `j`: no quantity of lower-class gain retires a higher-class
   obligation. (A plantation can never answer for old growth.) -/
 theorem like_for_like_forever (H r : Nat) (ts : List (Nat × Nat × Nat)) :
     ∀ (L : Ledger) (j : Nat),
-      (∀ i, i ≠ j → (L i).cls < (L j).cls ∨ (L i).basin ≠ (L j).basin) →
+      (∀ i, i ≠ j → (L i).cls < (L j).cls ∨ (L i).basin ≠ (L j).basin ∨
+        ((L j).kind = 0 ∧ (L i).kind ≠ 0)) →
       (attempts H r L ts j).cover = (L j).cover := by
   induction ts with
   | nil => intro L j _; rfl
   | cons t ts ih =>
     intro L j hj
     have hstat : ∀ i, i ≠ j → (attempt H r L t i).cls < (attempt H r L t j).cls ∨
-        (attempt H r L t i).basin ≠ (attempt H r L t j).basin := by
+        (attempt H r L t i).basin ≠ (attempt H r L t j).basin ∨
+        ((attempt H r L t j).kind = 0 ∧ (attempt H r L t i).kind ≠ 0) := by
       intro i hi
       have a := attempt_static H r L t i
       have b := attempt_static H r L t j
-      rw [a.2.2.1, b.2.2.1, a.2.2.2.1, b.2.2.2.1]
+      rw [a.2.2.1, b.2.2.1, a.2.2.2.1, b.2.2.2.1, a.2.2.2.2.2, b.2.2.2.2.2]
       exact hj i hi
     have h1 := ih (attempt H r L t) j hstat
     have h2 : (attempt H r L t j).cover = (L j).cover := by
@@ -460,9 +479,10 @@ theorem like_for_like_forever (H r : Nat) (ts : List (Nat × Nat × Nat)) :
       · rename_i hc
         have hne : t.1 ≠ j := by
           intro h; exact hc.1 (by rw [h]; exact hc.2)
-        rcases hj t.1 hne with hcls | hbas
+        rcases hj t.1 hne with hcls | hbas | hkind
         · rw [lower_class_cannot_cover H r _ _ _ hcls]
         · rw [other_basin_cannot_cover H r _ _ _ hbas]
+        · rw [economic_cannot_cover_ecological H r _ _ _ hkind.1 hkind.2]
       · rfl
     simp only [attempts, List.foldl] at *
     rw [h1, h2]
@@ -542,8 +562,8 @@ theorem attempt_double_entry (H r : Nat) (L : Ledger) (t : Nat × Nat × Nat) (n
       have : ¬ t.2.1 = t.1 := fun h => hne h.symm
       simp [this]
     simp only [h1, h2, ite_true, hu] at o1 o2 c1 c2
-    rw [fs.2.2.2.2.2] at c1
-    rw [sn.2.2.2.2.2] at o2
+    rw [fs.2.2.2.2.2.1] at c1
+    rw [sn.2.2.2.2.2.1] at o2
     omega
 
 /-- **Double entry over any history.** For any sequence of cover attempts among the first
@@ -595,7 +615,7 @@ def view (n : Node) : Nat × Nat × Nat := (n.h, n.w, n.x)
 /-- Two accounts for the cover vectors: a class-5 old-growth node and a class-2 plantation. -/
 def acct (w x base cls basin repl : Nat) : Acct :=
   { node := { h := w, w := w, win := [x], x := x }, base := base, cls := cls, basin := basin,
-    repl := repl, cover := 0, out := 0 }
+    kind := 0, repl := repl, cover := 0, out := 0 }
 
 def viewPair (p : Acct × Acct) : Nat × Nat := (p.1.out, p.2.cover)
 
@@ -609,6 +629,8 @@ def viewPair (p : Acct × Acct) : Nat × Nat := (p.1.out, p.2.cover)
 #eval viewPair (applyCover 50 1000 (acct 200 200 100 5 1 10) (acct 100 60 100 5 1 300) 40)
 -- C5: more than the assignable gain (90): refused.
 #eval viewPair (applyCover 50 1000 (acct 200 200 100 5 1 10) (acct 300 100 100 3 1 10) 91)
+-- C7: economic gain (kind 1) offered against an ecological shortfall (kind 0): refused.
+#eval viewPair (applyCover 50 1000 ({ acct 200 200 100 5 1 10 with kind := 1 }) (acct 100 60 100 3 1 10) 40)
 -- C6: more than the open obligation (40): refused.
 #eval viewPair (applyCover 50 1000 (acct 200 200 100 5 1 10) (acct 100 60 100 3 1 10) 41)
 
@@ -619,6 +641,7 @@ def viewPair (p : Acct × Acct) : Nat × Nat := (p.1.out, p.2.cover)
 #print axioms run_bounds
 #print axioms irreversible_forever
 #print axioms like_for_like_forever
+#print axioms economic_cannot_cover_ecological
 #print axioms ledger_double_entry
 #print axioms clean_ledger_balances
 #print axioms no_overspend

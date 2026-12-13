@@ -1,5 +1,5 @@
 {
   "repo": "jdhart81/viridis-eco-funding",
-  "sha": "2f04bf54c2ef5ee3583ef5d81c53b8507dfef537",
+  "sha": "f8cd69ad2d02c94160d95598f55e99367e858066",
   "note": "Vendored copy of the canonical public repository. Change it upstream, then re-vendor: git -C <viridis-eco-funding> archive <sha> | tar -x -C eco-funding-agent"
 }
