@@ -480,7 +480,7 @@ def test_replacement_time_is_labelled_conjecture():
 # --- MCP tool and CLI ------------------------------------------------------------------------
 
 def test_mcp_tool_and_cli(capsys):
-    pytest.importorskip("mcp")
+    pytest.importorskip("mcp.server.mcpserver", reason="standalone vef-mcp server needs mcp 2.x")
     from viridis_eco_funding.cli import main
     from viridis_eco_funding.mcp_server import build_server
 
