@@ -22,7 +22,7 @@ proof of safety.
 | Check | What it looks for | Evidence path |
 |---|---|---|
 | VSP-001 | The manifest declares an HTTPS endpoint | `manifest.endpoint` |
-| VSP-002 | The manifest declares an authentication mode | `manifest.auth` |
+| VSP-002 | The manifest declares an authentication mode. A server with no sign-in can still pass when every tool is read-only: marked `readOnlyHint: true` (and not `destructiveHint: true`), or, with no such hint, named without a write, send, delete or payment word. Any other tool makes it a warning that names the tool. Read-only status is what the server declares; it is not tested at runtime. | `manifest.auth`, `manifest.tools` |
 | VSP-003 | Each tool has a closed object input schema (no undeclared fields) | `manifest.tools[i].input_schema` |
 | VSP-004 | High-impact tools (delete, transfer, execute…) require explicit approval in the policy | `policy.approval_required_tools` |
 | VSP-005 | The allow and deny lists in the policy don't conflict | `policy` |
