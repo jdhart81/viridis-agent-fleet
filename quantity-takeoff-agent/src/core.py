@@ -69,6 +69,74 @@ FIRST_CALL_HELP = {
 }
 
 
+# QT10: common spellings of the pack's own units. Each maps to exactly one
+# pack key and is used only inside the conversion group that owns that key,
+# so an alias never changes which factor is applied (lossless). Ambiguous
+# spellings ("ton", "t", "'") are deliberately absent.
+UNIT_ALIASES = {
+    "length_ft": {
+        "ft": ("feet", "foot", "ft.", "lin ft", "linear ft", "linear feet",
+               "linear foot"),
+        "lf": ("l.f.", "lnft"),
+        "in": ("inch", "inches", "in."),
+        "yd": ("yard", "yards", "yds"),
+        "m": ("meter", "meters", "metre", "metres"),
+        "cm": ("centimeter", "centimeters", "centimetre", "centimetres"),
+        "mm": ("millimeter", "millimeters", "millimetre", "millimetres"),
+    },
+    "area_ft2": {
+        "ft2": ("sqft", "sq ft", "sq.ft", "sq. ft", "sq. ft.", "sq ft.",
+                "square feet", "square foot", "ft^2", "ft²", "feet2",
+                "sq feet", "sq foot"),
+        "sf": ("s.f.",),
+        "yd2": ("sq yd", "sqyd", "sq yds", "square yard", "square yards",
+                "yd^2", "yd²"),
+        "m2": ("sqm", "sq m", "sq. m", "square meter", "square meters",
+               "square metre", "square metres", "m^2", "m²"),
+        "cm2": ("sq cm", "square centimeter", "square centimeters",
+                "square centimetre", "square centimetres", "cm^2", "cm²"),
+    },
+    "volume_ft3": {
+        "ft3": ("cu ft", "cuft", "cubic feet", "cubic foot", "ft^3", "ft³"),
+        "yd3": ("cy", "cu yd", "cuyd", "cubic yard", "cubic yards", "yd^3",
+                "yd³"),
+        "m3": ("cu m", "cubic meter", "cubic meters", "cubic metre",
+               "cubic metres", "m^3", "m³"),
+        "liter": ("l", "liters", "litres", "ltr"),
+    },
+    "mass_lb": {
+        "lb": ("lbs", "pound", "pounds", "lb."),
+        "short_ton": ("short ton", "short tons", "us ton", "us tons"),
+        "kg": ("kgs", "kilogram", "kilograms"),
+        "metric_tonne": ("tonne", "tonnes", "metric ton", "metric tons"),
+    },
+}
+# QT10: unit labels that only say "this is a count" (never a dimension).
+COUNT_UNITS = frozenset({"", "count", "unitless", "each", "ea", "pcs", "pc",
+                         "piece", "pieces", "qty", "number"})
+
+
+def _canonical_unit(unit: str, group: str) -> Optional[str]:
+    """QT10: the pack key a unit spelling names inside one group, or None."""
+    table = PACK["unit_conversions"].get(group, {})
+    if unit in table:
+        return unit
+    spelled = " ".join(str(unit).strip().lower().split())
+    if spelled in table:
+        return spelled
+    for key, spellings in UNIT_ALIASES.get(group, {}).items():
+        if key in table and spelled in spellings:
+            return key
+    return None
+
+
+def _is_count_unit(unit: Any, name: str) -> bool:
+    """QT10: a count's unit may be a count word or the count's own name."""
+    spelled = " ".join(str(unit).strip().lower().split())
+    return (spelled in COUNT_UNITS or spelled == name
+            or spelled == name.rstrip("s") or spelled == name.rstrip("s") + "s")
+
+
 @dataclass
 class AgentConfig:
     name: str = "quantity-takeoff-agent"
@@ -514,10 +582,13 @@ class QuantityTakeoffCore:
     def _convert(value: Decimal, from_unit: str, to_unit: str,
                  group: str) -> Decimal:
         table = PACK["unit_conversions"].get(group, {})
-        if from_unit not in table or to_unit not in table:
-            raise ValidationError(f"no bundled conversion from {from_unit} to {to_unit}",
-                                  "unit", from_unit, f"convertible to {to_unit}")
-        return value * Decimal(table[from_unit]) / Decimal(table[to_unit])
+        canonical = _canonical_unit(from_unit, group)
+        if canonical is None or to_unit not in table:
+            raise ValidationError(
+                f"no bundled conversion from {from_unit} to {to_unit}; use one of "
+                + ", ".join(sorted(table)), "unit", from_unit,
+                f"convertible to {to_unit}")
+        return value * Decimal(table[canonical]) / Decimal(table[to_unit])
 
     def _dim(self, ctx: dict, name: str, to_unit: str, group: str) -> Decimal:
         dimensions = ctx["dimensions"]
@@ -541,6 +612,9 @@ class QuantityTakeoffCore:
                   "output_value": _plain(converted), "output_unit": to_unit,
                   "conversion_group": group,
                   "source_id": PACK["unit_conversions_source_id"]}
+        pack_unit = _canonical_unit(unit, group)
+        if pack_unit != unit:                                     # QT10
+            record["pack_unit"] = pack_unit
         if record not in ctx["conversions"]:
             ctx["conversions"].append(record)
         return converted
@@ -556,8 +630,10 @@ class QuantityTakeoffCore:
         else:
             if isinstance(entry, dict):
                 supplied_unit = entry.get("unit")
-                if supplied_unit not in (None, "", "count", "unitless"):
-                    raise ValidationError(f"'{name}' is unitless", name, entry,
+                if supplied_unit is not None and not _is_count_unit(supplied_unit, name):
+                    raise ValidationError(f"'{name}' is unitless: send a whole number such as "
+                                          f"{{\"{name}\": 2}} or {{\"value\": 2, \"unit\": \"count\"}}",
+                                          name, entry,
                                           "unitless count")
                 raw = entry.get("value")
             else:
