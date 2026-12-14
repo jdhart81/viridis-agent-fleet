@@ -77,6 +77,13 @@ from src import core as _core
 
 _JURISDICTIONS = ", ".join(item.value for item in _core.Jurisdiction)
 _SECTORS = ", ".join(sorted(item.value for item in _core.Sector))
+# RQ3: scan and monitor_changes compute nothing without a jurisdiction, so the
+# schema says so. It stays out of "required" (FH3) so a call without it still
+# reaches the engine and gets first_call_help instead of a client-side error.
+_JURISDICTION_REQUIRED = (
+    "Required: where the company operates. One of: " + _JURISDICTIONS + " "
+    "(ca is Canada; use california for the US state). A US state or EU member "
+    "state is read as us or eu. Without it nothing is computed.")
 
 
 async def _run(payload: Dict[str, Any]) -> str:
@@ -102,10 +109,7 @@ _LIVE_WRITE = _ToolAnnotations(readOnlyHint=False, destructiveHint=False,
 
 @mcp.tool(annotations=_READ)
 async def scan_regulations(
-        jurisdiction: _arg(Optional[str],
-                           "Where the company operates. One of: " + _JURISDICTIONS + " "
-                           "(ca is Canada; use california for the US state). A US state "
-                           "or EU member state is read as us or eu.") = None,
+        jurisdiction: _arg(Optional[str], _JURISDICTION_REQUIRED) = None,
         sector: _arg(Optional[str],
                      "Optional industry filter. One of: " + _SECTORS + ".") = None,
         query: _arg(Optional[str],
@@ -176,7 +180,8 @@ async def assess_compliance(company_name: str, sector: str, jurisdiction: str,
 
 
 @mcp.tool(annotations=_READ)
-async def monitor_changes(jurisdiction: Optional[str] = None, since_days: int = 90,
+async def monitor_changes(jurisdiction: _arg(Optional[str], _JURISDICTION_REQUIRED) = None,
+                          since_days: int = 90,
                           topics: Optional[List[str]] = None,
                           payment_ref: Optional[str] = None,
                           request_id: Optional[str] = None) -> str:
