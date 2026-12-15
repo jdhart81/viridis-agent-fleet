@@ -97,8 +97,9 @@ async def compile_disclosure(
                             "framework: " + _FACT_KEYS + ".") = None,
         ghg_result: _arg(Optional[Dict[str, Any]],
                          "Optional. The `data` object of a ghg-ledger calculate_inventory "
-                         "result, passed unchanged; it fills the emission datapoints and "
-                         "is verified before use.") = None,
+                         "result, passed unchanged (the whole answer, or its MCP result "
+                         "text, is read the same way); it fills the emission datapoints "
+                         "and is verified before use.") = None,
         options: _arg(Optional[Dict[str, Any]],
                       "Must hold `applicability`: {framework: the same framework id, "
                       "applies: true, reason: why it applies to this company}.") = None,

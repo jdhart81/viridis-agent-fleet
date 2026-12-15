@@ -79,6 +79,44 @@ FIRST_CALL_HELP = {
 }
 
 
+def _ghg_data_object(ghg_result):
+    """GE1-GE4: read a ghg-ledger calculate_inventory answer in the shapes an
+    MCP client hands it on, losslessly, then verify it in full as before.
+
+    GE4 The MCP structured result of a text tool, {"result": "<json text>"},
+        or its content list [{"type": "text", "text": "<json text>"}], is read
+        as the JSON text it carries (only when the object has no audit_sha256
+        of its own and the text parses to an object).
+    GE1 {"status": "ok", "data": {...}} is read as its data object.
+    GE2/GE3 Anything else, including an error answer or an object carrying its
+        own audit_sha256, is returned unchanged: verification is never skipped
+        and no value is ever added."""
+    if isinstance(ghg_result, dict) and "audit_sha256" not in ghg_result:
+        text = None
+        if set(ghg_result) == {"result"} and isinstance(ghg_result["result"], str):
+            text = ghg_result["result"]
+        else:
+            content = ghg_result.get("content")
+            if (isinstance(content, list) and len(content) == 1
+                    and isinstance(content[0], dict)
+                    and content[0].get("type") == "text"
+                    and isinstance(content[0].get("text"), str)):
+                text = content[0]["text"]
+        if text is not None:
+            try:
+                parsed = json.loads(text)
+            except ValueError:
+                parsed = None
+            if isinstance(parsed, dict):
+                ghg_result = parsed
+    if (isinstance(ghg_result, dict) and "audit_sha256" not in ghg_result
+            and ghg_result.get("status") == "ok"
+            and isinstance(ghg_result.get("data"), dict)
+            and "audit_sha256" in ghg_result["data"]):
+        return ghg_result["data"]
+    return ghg_result
+
+
 # CH1: a draft whose emission datapoints are missing names the fleet call that
 # produces them. The arguments are the GHG ledger's own published example.
 _EMISSION_GAP_PREFIXES = ("gross_scope_", "total_location_based", "total_market_based")
@@ -350,6 +388,7 @@ class DisclosureCompilerCore:
                 if ghg_result is not None and not isinstance(ghg_result, dict):
                     raise ValidationError("'ghg_result' must be an object",
                                           "ghg_result", ghg_result, "object")
+                ghg_result = _ghg_data_object(ghg_result)
                 return {"status": "ok", "data": self.compile_disclosure(
                     str(input_data.get("framework", "")), facts,
                     ghg_result, options)}
