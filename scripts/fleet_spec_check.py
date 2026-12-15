@@ -9,10 +9,16 @@ build a sample call), then calls the tool once with exactly that example and
 fails if the answer is an error. It also checks that a tool sold only with a
 seat says so before an agent calls it.
 
-Stdlib only. Identifies as viridis-fleet-probe (same User-Agent as the live
-probe), which the gateway keeps out of outside-usage stats. Each run makes one
-call per checked tool, so it uses one of the caller's free daily calls per
-tool and never pays: no payment_ref is ever sent.
+Stdlib only. Identifies as viridis-fleet-probe, which the gateway keeps out
+of outside-usage stats, with a fresh caller stamp on every run (SC6). Each run
+makes one call per checked tool and never pays: no payment_ref is ever sent.
+The hosted gate counts free calls per caller fingerprint (IP + User-Agent) and
+always serves a NEW caller its first 3 calls, even after the day's shared
+anonymous pool is spent. With one identity per day, a second run that day (the
+10-minute retry, or a deploy paste) found the pool spent and its own first
+calls used, and failed with payment_required although outside callers were
+served. A fresh stamp per run makes every run see exactly what a new outside
+caller sees, which is what the check is for.
 
 Invariants (checked by scripts/test_fleet_spec_check.py):
   SC1 every tool in CHECKS is listed by its server, documents an example that
@@ -25,6 +31,11 @@ Invariants (checked by scripts/test_fleet_spec_check.py):
   SC4 every tool in SEAT_ONLY says in its description that it is not part of
       the free calls, and the server instructions say so too
   SC5 exit code 0 iff every check passed; --no-calls runs SC1 and SC4 only
+  SC6 each run calls as one fresh caller: a User-Agent that starts with the
+      probe name and carries a stamp unique to the run, restored afterwards.
+      A payment_required failure names the gate's free_refusal reason (own,
+      month, pool or table) so a refusal says why. No free limit is relaxed
+      and payment_required still fails the check.
 """
 from __future__ import annotations
 
@@ -36,6 +47,7 @@ import uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fleet_live_probe  # noqa: E402
 from fleet_live_probe import PROTOCOL, rpc  # noqa: E402
 
 BASE = "https://mcp.viridisconservation.com"
@@ -48,6 +60,14 @@ CHECKS = {
 }
 SEAT_ONLY = {"regulatory-radar": ["watch_changes"]}
 SEAT_PHRASE = "not part of the free calls"
+PROBE_NAME = "viridis-fleet-probe/1.0"
+
+
+def run_user_agent() -> str:
+    """SC6: one fresh caller identity per run, still marked as a probe."""
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + uuid.uuid4().hex[:8]
+    return (f"{PROBE_NAME} (+synthetic spec check; exclude from usage stats; "
+            f"run {stamp})")
 
 
 def documented_example(description: str):
@@ -85,13 +105,19 @@ def call_failure(result: dict):
     """SC3: the reason a tools/call answer counts as failed, or None."""
     if result.get("isError"):
         body = _body(result) or {}
-        return "isError: " + str(body.get("error_type") or body.get("message")
-                                  or body.get("error") or "")[:160]
+        why = "isError: " + str(body.get("error_type") or body.get("message")
+                                 or body.get("error") or "")[:160]
+        if body.get("free_refusal"):                                     # SC6
+            why += f" (free_refusal: {str(body['free_refusal'])[:20]})"
+        return why
     body = _body(result) or {}
     if str(body.get("status", "")).lower() in ("error", "failed"):
         return "status error: " + str(body.get("error_type") or body.get("message"))[:160]
     if body.get("error_type") in ("payment_required", "seat_required"):
-        return body["error_type"]
+        why = body["error_type"]
+        if body.get("free_refusal"):                                     # SC6
+            why += f" (free_refusal: {str(body['free_refusal'])[:20]})"
+        return why
     return None
 
 
@@ -163,9 +189,14 @@ def main(argv=None) -> int:
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
     rows = []
-    for mount in sorted(set(CHECKS) | set(SEAT_ONLY)):
-        rows += check_server(mount, CHECKS.get(mount, []), not a.no_calls,
-                             not a.allow_missing_schema_examples, a.base)
+    saved_ua = fleet_live_probe.UA
+    fleet_live_probe.UA = run_user_agent()                                   # SC6
+    try:
+        for mount in sorted(set(CHECKS) | set(SEAT_ONLY)):
+            rows += check_server(mount, CHECKS.get(mount, []), not a.no_calls,
+                                 not a.allow_missing_schema_examples, a.base)
+    finally:
+        fleet_live_probe.UA = saved_ua
     failed = [r for r in rows if not r[2]]
     print(json.dumps([dict(zip(("server", "tool", "ok", "detail"), r)) for r in rows], indent=2)
           if a.json else markdown(rows))
