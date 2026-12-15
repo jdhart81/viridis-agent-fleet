@@ -661,8 +661,24 @@ def change_records_from_evidence(
     return records
 
 
-def sweep_record(checked: int, changed: int, failed: list[str]) -> dict[str, Any]:
-    return {
+def sweep_record(
+    checked: int,
+    changed: int,
+    failed: list[str],
+    *,
+    checked_ids: list[str] | None = None,
+    baseline_ids: list[str] | None = None,
+    failure_types: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """A sweep line in the change log.
+
+    WG4  a sweep names the sources it actually retrieved (checked_source_ids),
+         so a source registered after the sweep is never mistaken for one it
+         checked; baseline_source_ids are first retrievals (nothing to compare
+         yet); failure_types holds only the error class per failed source,
+         never the error text.
+    """
+    record = {
         "schema": CHANGE_LOG_SCHEMA,
         "type": "sweep",
         "at": _utc_now(),
@@ -670,6 +686,15 @@ def sweep_record(checked: int, changed: int, failed: list[str]) -> dict[str, Any
         "changed": changed,
         "failed_source_ids": sorted(failed),
     }
+    if checked_ids is not None:
+        record["checked_source_ids"] = sorted(checked_ids)
+    if baseline_ids is not None:
+        record["baseline_source_ids"] = sorted(baseline_ids)
+    if failure_types is not None:
+        record["failure_types"] = {
+            str(key): str(value) for key, value in sorted(failure_types.items())
+        }
+    return record
 
 
 def append_change_records(
