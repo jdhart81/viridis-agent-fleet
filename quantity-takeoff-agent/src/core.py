@@ -620,7 +620,11 @@ class QuantityTakeoffCore:
         if isinstance(entry, dict):
             embedded = _split_number_unit(entry.get("value"), group)   # QT11
             if embedded and not entry.get("unit"):
-                raw, unit = embedded
+                mapped = ctx["dimension_units"].get(name)
+                if mapped:     # QT11: a unit mapped for it must agree too
+                    raw, unit = self._same_unit(name, embedded, str(mapped), group), str(mapped)
+                else:
+                    raw, unit = embedded
             else:
                 if "value" not in entry or not entry.get("unit"):
                     raise ValidationError(f"dimension '{name}' requires value and unit",

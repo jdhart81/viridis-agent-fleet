@@ -80,6 +80,13 @@ class NumberUnitStrings(unittest.TestCase):
             "length": "ft", "width": "ft", "thickness": "in"})])
         self.assertEqual(r["status"], "error")
         self.assertIn("two different units", r["message"])
+        r = call(self.core, [slab({"value": "20 m"}, "30 ft", "4 in",
+                                  dimension_units={"length": "ft"})])
+        self.assertEqual(r["status"], "error")          # object form cannot bypass N3
+        self.assertIn("two different units", r["message"])
+        agree = call(self.core, [slab({"value": "20 feet"}, "30 ft", "4 in",
+                                      dimension_units={"length": "ft"})])
+        self.assertEqual(qty(agree), self.base)
         same = call(self.core, [slab("20 feet", "30", "4", dimension_units={
             "length": "ft", "width": "ft", "thickness": "in"})])
         self.assertEqual(qty(same), self.base)
