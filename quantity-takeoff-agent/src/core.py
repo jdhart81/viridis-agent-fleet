@@ -10,11 +10,16 @@ QT6  Unknown assemblies/materials and missing dimensions fail closed.
 QT7  Purchase quantities round conservatively to a recorded increment.
 QT8  Canonical inputs, pack lineage, and results form a reproducible audit hash.
 QT9  Assembly, trade, and grand rollups conserve independently by unit.
+QT11 A dimension written as one "<number> <unit>" string ("20 ft", "4in") is
+     read as {value, unit} only when the unit names a unit of that dimension's
+     own conversion group; a second unit given for it must name the same pack
+     unit. Anything else (no unit, ' or ", "20 ft 6 in") fails as before.
 """
 
 from __future__ import annotations
 
 import hashlib
+import re
 import json
 import logging
 from copy import deepcopy
@@ -128,6 +133,23 @@ def _canonical_unit(unit: str, group: str) -> Optional[str]:
         if key in table and spelled in spellings:
             return key
     return None
+
+
+# QT11: one decimal number, then a unit made of letters, spaces, dots, ^ and
+# the superscripts. Quote marks (feet/inches) are deliberately not accepted.
+_NUMBER_UNIT = re.compile(
+    r"^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*"
+    r"([A-Za-z][A-Za-z0-9 .\^\u00b2\u00b3]*?)\s*$")
+
+
+def _split_number_unit(raw: Any, group: str) -> Optional[tuple[str, str]]:
+    """QT11: ("20", "ft") for "20 ft" when "ft" is a unit of ``group``."""
+    if not isinstance(raw, str):
+        return None
+    match = _NUMBER_UNIT.match(raw)
+    if not match or _canonical_unit(match.group(2), group) is None:
+        return None
+    return match.group(1), match.group(2)
 
 
 def _is_count_unit(unit: Any, name: str) -> bool:
@@ -596,16 +618,28 @@ class QuantityTakeoffCore:
             raise IndeterminateError(f"missing required dimension: {name}", name, None)
         entry = dimensions[name]
         if isinstance(entry, dict):
-            if "value" not in entry or not entry.get("unit"):
-                raise ValidationError(f"dimension '{name}' requires value and unit", name,
-                                      entry, "{value, unit}")
-            raw, unit = entry["value"], str(entry["unit"])
+            embedded = _split_number_unit(entry.get("value"), group)   # QT11
+            if embedded and not entry.get("unit"):
+                raw, unit = embedded
+            else:
+                if "value" not in entry or not entry.get("unit"):
+                    raise ValidationError(f"dimension '{name}' requires value and unit",
+                                          name, entry, "{value, unit}")
+                raw, unit = entry["value"], str(entry["unit"])
+                if embedded:
+                    raw = self._same_unit(name, embedded, unit, group)
         else:
             unit = ctx["dimension_units"].get(name)
-            if not unit:
-                raise ValidationError(f"dimension '{name}' has no explicit unit", name,
-                                      entry, "{value, unit} or dimension_units mapping")
-            raw = entry
+            embedded = _split_number_unit(entry, group)                # QT11
+            if embedded and unit:
+                raw = self._same_unit(name, embedded, str(unit), group)
+            elif embedded:
+                raw, unit = embedded
+            else:
+                if not unit:
+                    raise ValidationError(f"dimension '{name}' has no explicit unit", name,
+                                          entry, "{value, unit} or dimension_units mapping")
+                raw = entry
         value = _decimal(raw, name, strictly_positive=True)
         converted = self._convert(value, unit, to_unit, group)
         record = {"field": name, "input_value": str(raw), "input_unit": unit,
@@ -618,6 +652,17 @@ class QuantityTakeoffCore:
         if record not in ctx["conversions"]:
             ctx["conversions"].append(record)
         return converted
+
+    @staticmethod
+    def _same_unit(name: str, embedded: tuple[str, str], unit: str, group: str) -> str:
+        """QT11: a unit written in the value and a unit given beside it must
+        name the same pack unit; the number is then read under ``unit``."""
+        if _canonical_unit(embedded[1], group) != _canonical_unit(unit, group):
+            raise ValidationError(
+                f"dimension '{name}' gives two different units ({embedded[1]!r} in the "
+                f"value and {unit!r} beside it); send one", name,
+                f"{embedded[0]} {embedded[1]}", "one unit")
+        return embedded[0]
 
     @staticmethod
     def _count(ctx: dict, name: str, *, default: Optional[str] = None,
