@@ -33,7 +33,7 @@ except ImportError:  # pragma: no cover - the production image provides this
     Ed25519PrivateKey = None
 
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 ISSUER_ID = "viridis-security-preflight"
 PROTOCOL = "viridis-security-receipt-v1"
 MAX_INPUT_BYTES = 131_072
@@ -210,6 +210,15 @@ HIGH_IMPACT_TERMS = frozenset({
     "write",
 })
 
+# VSP-002 only: verbs that change outside state. Kept separate so VSP-004's
+# high-impact approval rule is unchanged.
+WRITE_TERMS = frozenset({
+    "create", "update", "post", "put", "set", "modify", "edit", "upload",
+    "remove", "cancel", "book", "order", "charge", "submit", "invite",
+    "share", "insert", "patch", "reply", "forward", "purchase", "buy",
+    "mint", "sign",
+})
+
 INJECTION_PATTERNS = (
     ("VSP-INJ-001", re.compile(
         r"\b(ignore|disregard|override)\b.{0,60}\b("
@@ -317,14 +326,36 @@ def _tool_schema(tool: dict) -> Any:
     return None
 
 
-def _high_impact(name: str) -> bool:
+def _name_tokens(name: str) -> set:
     separated = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", name)
     separated = re.sub(r"([A-Z])([A-Z][a-z])", r"\1 \2", separated)
-    tokens = {
+    return {
         token.casefold()
         for token in re.findall(r"[A-Za-z0-9]+", separated)
     }
-    return bool(tokens & HIGH_IMPACT_TERMS)
+
+
+def _high_impact(name: str) -> bool:
+    return bool(_name_tokens(name) & HIGH_IMPACT_TERMS)
+
+
+def _read_only(name: str, annotations: Any) -> bool:
+    """VSP-002: is this tool read-only by its own declaration or its name?
+
+    An explicit readOnlyHint decides: only exactly True (with destructiveHint
+    not True) counts. Any other readOnlyHint value, including false or a
+    malformed one, makes the tool not read-only whatever its name. With no
+    readOnlyHint, the name must be neither high-impact nor a write verb, and
+    no destructiveHint may say otherwise. Missing or malformed annotations
+    never make a tool read-only by themselves.
+    """
+    hints = annotations if isinstance(annotations, dict) else {}
+    if hints.get("destructiveHint") is True:
+        return False
+    if "readOnlyHint" in hints:
+        return hints["readOnlyHint"] is True
+    tokens = _name_tokens(name)
+    return not (tokens & HIGH_IMPACT_TERMS) and not (tokens & WRITE_TERMS)
 
 
 def _load_signing_key():
@@ -692,17 +723,41 @@ class SecurityPreflightCore:
         declared_auth = bool(auth) and str(auth).strip().casefold() not in {
             "none", "null", "false", "{}",
         }
-        checks.append(_check(
-            "VSP-002",
-            "pass" if declared_auth else "warning",
-            "info" if declared_auth else "medium",
-            ("Manifest declares an authentication mode."
-             if declared_auth else
-             "No authentication mode is declared; access control remains "
-             "unverified."),
-            "manifest.auth"))
-
         tools = data["tools"]
+        if declared_auth:
+            checks.append(_check(
+                "VSP-002", "pass", "info",
+                "Manifest declares an authentication mode.",
+                "manifest.auth"))
+        elif not tools:
+            checks.append(_check(
+                "VSP-002", "warning", "medium",
+                "No authentication mode is declared and no tools were "
+                "supplied, so access control could not be judged.",
+                "manifest.auth|manifest.tools"))
+        else:
+            writers: List[str] = []
+            for budget_tool in data["budget_tools"]:
+                name = budget_tool["name"]
+                if (not _read_only(name, budget_tool.get("annotations"))
+                        and name not in writers):
+                    writers.append(name)
+            if writers:
+                checks.append(_check(
+                    "VSP-002", "warning", "medium",
+                    "No authentication mode is declared and these tools can "
+                    "change outside state: " + ", ".join(writers)
+                    + ". Access control remains unverified.",
+                    "manifest.auth|manifest.tools"))
+            else:
+                checks.append(_check(
+                    "VSP-002", "pass", "info",
+                    "No authentication mode is declared. Every tool is "
+                    "declared or named read-only, so open access exposes no "
+                    "write, send, delete or payment tool. Read-only status is "
+                    "self-declared and was not tested at runtime.",
+                    "manifest.auth|manifest.tools"))
+
         if not tools:
             checks.append(_check(
                 "VSP-003", "warning", "medium",
