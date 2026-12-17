@@ -1583,6 +1583,16 @@ class RegulatoryRadarCore:
     #      answers "no changes" for sources it could not compare
     # RW5  the answer names the sources watched, when they were last swept
     #      and which could not be retrieved; "no changes" covers only those
+    # WG1  a cursor never skips a change for the caller's selection: when
+    #      since is past the end of the log (the log was rebuilt), the answer
+    #      says cursor_reset and returns every logged change for the selection
+    # WG2  the cursor counts every log line, so it is tied to a selection:
+    #      the answer states cursor_scope and next_poll repeats it
+    # WG3  next_poll repeats every setting of this poll (max_age_hours too),
+    #      so a caller that follows it never falls back to a default
+    # WG4  a watched source is "checked" only when the last sweep actually
+    #      retrieved it; otherwise it is reported as could_not_check with the
+    #      reason, and the empty-list promise in coverage_note excludes it
     async def sweep_sources(self) -> Dict[str, any]:
         """Fetch every registered official source once and log text changes."""
         if not self.live_fetch_enabled or self.snapshot_store_path is None:
@@ -1617,7 +1627,15 @@ class RegulatoryRadarCore:
             append_change_records, self.snapshot_store_path,
             changes + [sweep_record(
                 len(evidence), len(changes),
-                [error["source_id"] for error in source_errors])],
+                [error["source_id"] for error in source_errors],
+                checked_ids=[item["source_id"] for item in evidence],
+                baseline_ids=[
+                    item["source_id"] for item in evidence
+                    if str(item.get("change_status", "")).startswith("baseline_")],
+                failure_types={
+                    error["source_id"]: error.get("error_type") or "Error"
+                    for error in source_errors},
+            )],
         )
         return {
             "status": "success",
@@ -1630,6 +1648,56 @@ class RegulatoryRadarCore:
                 1 for record in written if record["type"] == "change"),
             "source_errors": source_errors,
         }
+
+    @staticmethod
+    def _sweep_coverage(latest, store, source_ids) -> Dict[str, Dict[str, any]]:
+        """WG4: for each source id, whether the last sweep checked it, and why not."""
+        snapshots = (store or {}).get("sources", {})
+        coverage: Dict[str, Dict[str, any]] = {}
+        if latest is None:
+            for source_id in source_ids:
+                coverage[source_id] = {
+                    "check_status": "could_not_check",
+                    "could_not_check_reason": "no sweep has run yet",
+                }
+            return coverage
+        failed = set(latest.get("failed_source_ids") or [])
+        types = latest.get("failure_types") or {}
+        checked_ids = latest.get("checked_source_ids")
+        baselines = set(latest.get("baseline_source_ids") or [])
+        for source_id in source_ids:
+            if checked_ids is not None:
+                checked = source_id in checked_ids
+            else:  # sweep written before WG4: trust failures and stored text
+                checked = (source_id not in failed
+                           and bool(snapshots.get(source_id)))
+            if checked:
+                entry = {"check_status": (
+                    "baseline_only" if source_id in baselines else "checked")}
+                if source_id in baselines:
+                    entry["note"] = ("first retrieval of this page; text "
+                                     "changes are reported from the next sweep")
+                coverage[source_id] = entry
+            elif source_id in failed:
+                reason = "the page could not be retrieved in the last sweep"
+                if types.get(source_id):
+                    reason += f" ({types[source_id]})"
+                coverage[source_id] = {"check_status": "could_not_check",
+                                       "could_not_check_reason": reason}
+            elif not snapshots.get(source_id):
+                coverage[source_id] = {
+                    "check_status": "could_not_check",
+                    "could_not_check_reason": (
+                        "the page has not been retrieved yet; it was added "
+                        "to the watch after the last sweep"),
+                }
+            else:
+                coverage[source_id] = {
+                    "check_status": "could_not_check",
+                    "could_not_check_reason": (
+                        "the page was not retrieved in the last sweep"),
+                }
+        return coverage
 
     def watch_status(self, recent: int = 5) -> Dict[str, any]:
         """Public summary of the watch: what is watched and when it last ran.
@@ -1652,9 +1720,12 @@ class RegulatoryRadarCore:
                     "latest_changes": []}
         sweeps = [record for record in log if record.get("type") == "sweep"]
         changes = [record for record in log if record.get("type") == "change"]
-        failed = set(sweeps[-1].get("failed_source_ids") or []) if sweeps else set()
+        ordered = sorted(OFFICIAL_SOURCES, key=lambda item: item.source_id)
+        coverage = self._sweep_coverage(
+            sweeps[-1] if sweeps else None, store,
+            [source.source_id for source in ordered])
         sources = []
-        for source in sorted(OFFICIAL_SOURCES, key=lambda item: item.source_id):
+        for source in ordered:
             snapshot = store.get("sources", {}).get(source.source_id) or {}
             sources.append({
                 "source_id": source.source_id,
@@ -1665,7 +1736,9 @@ class RegulatoryRadarCore:
                 "last_retrieved_at": snapshot.get("retrieved_at"),
                 "sha256": snapshot.get("sha256"),
                 "retrieved_in_last_sweep": (
-                    bool(sweeps) and source.source_id not in failed),
+                    coverage[source.source_id]["check_status"]
+                    != "could_not_check"),
+                "check_status": coverage[source.source_id]["check_status"],
                 "changes_logged": sum(
                     1 for record in changes
                     if record.get("source_id") == source.source_id),
@@ -1753,20 +1826,33 @@ class RegulatoryRadarCore:
             latest = last_sweep(log)
 
         watched_ids = {source.source_id for source in sources}
+        head = log[-1]["seq"] if log else 0
+        # WG1: a cursor past the end of the log means the log was rebuilt;
+        # serve everything logged for the selection rather than nothing.
+        cursor_reset = since > head
+        start = 0 if cursor_reset else since
         changes = [
             record for record in log
             if record.get("type") == "change"
-            and record["seq"] > since
+            and record["seq"] > start
             and record.get("source_id") in watched_ids
         ]
-        cursor = log[-1]["seq"] if log else 0
-        failed = sorted(set(latest.get("failed_source_ids") or []) & watched_ids)
+        cursor = head
         store = await asyncio.to_thread(
             load_snapshot_store, self.snapshot_store_path)
+        coverage = self._sweep_coverage(
+            latest, store, [source.source_id for source in sources])
+        failed = sorted(
+            source_id for source_id, entry in coverage.items()
+            if entry["check_status"] == "could_not_check")
+        baseline_only = sorted(
+            source_id for source_id, entry in coverage.items()
+            if entry["check_status"] == "baseline_only")
         watched = []
         for source in sources:
             snapshot = store.get("sources", {}).get(source.source_id) or {}
-            watched.append({
+            entry = coverage[source.source_id]
+            item = {
                 "source_id": source.source_id,
                 "title": source.title,
                 "authority": source.authority,
@@ -1774,8 +1860,37 @@ class RegulatoryRadarCore:
                 "source_url": source.url,
                 "last_retrieved_at": snapshot.get("retrieved_at"),
                 "sha256": snapshot.get("sha256"),
-                "retrieved_in_last_sweep": source.source_id not in failed,
-            })
+                "retrieved_in_last_sweep": (
+                    entry["check_status"] != "could_not_check"),
+                "check_status": entry["check_status"],
+            }
+            if "could_not_check_reason" in entry:
+                item["could_not_check_reason"] = entry["could_not_check_reason"]
+            if "note" in entry:
+                item["note"] = entry["note"]
+            watched.append(item)
+        coverage_note = (
+            "A change means the visible text of a listed official page "
+            "differed between two retrievals. It is not a legal "
+            "determination, and nothing is claimed about sources not "
+            "listed. An empty change list means no difference was "
+            "logged for the listed sources after the cursor.")
+        if failed:
+            coverage_note += (
+                " That does not cover the sources marked could_not_check ("
+                + ", ".join(failed) + "): they were not retrieved in the "
+                "last sweep, so they were not checked. A change on such a "
+                "page is not lost: it is logged against the last stored text "
+                "on the next sweep that retrieves the page.")
+        coverage_note += (
+            " The cursor counts every log line, so keep it with the same "
+            "jurisdiction and topics; to watch a different selection, poll "
+            "it from since 0.")
+        if cursor_reset:
+            coverage_note += (
+                f" Your cursor ({since}) was past the end of the change log "
+                f"({head}), so the log was rebuilt; every change logged for "
+                "this selection is returned.")
         calendar = await self.monitor_changes(
             jurisdiction=jurisdiction, topics=topics,
             lookback_days=lookback_days)
@@ -1786,23 +1901,26 @@ class RegulatoryRadarCore:
             "topics": topics or [],
             "since": since,
             "cursor": cursor,
+            "cursor_reset": cursor_reset,
+            "cursor_scope": {"jurisdiction": jurisdiction.value,
+                             "topics": topics or []},
             "changes": changes,
             "change_count": len(changes),
             "sources_watched": watched,
             "last_sweep_at": latest["at"],
             "swept_for_this_call": swept_now is not None,
             "sources_not_retrieved_in_last_sweep": failed,
-            "coverage_note": (
-                "A change means the visible text of a listed official page "
-                "differed between two retrievals. It is not a legal "
-                "determination, and nothing is claimed about sources not "
-                "listed. An empty change list means no difference was "
-                "logged for the listed sources after the cursor."
-            ),
+            "could_not_check": [
+                {"source_id": source_id,
+                 "reason": coverage[source_id]["could_not_check_reason"]}
+                for source_id in failed],
+            "baseline_only": baseline_only,
+            "coverage_note": coverage_note,
             "next_poll": {
                 "tool": "watch_changes",
                 "arguments": {"jurisdiction": jurisdiction.value,
-                              "topics": topics or [], "since": cursor},
+                              "topics": topics or [], "since": cursor,
+                              "max_age_hours": max_age_hours},
             },
             "deadline_calendar": calendar,
         }

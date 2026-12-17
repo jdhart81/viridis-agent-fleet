@@ -196,6 +196,92 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
             "territories it covers."
         ),
     ),
+    OfficialSource(
+        source_id="epa-ghgrp-rulemaking",
+        title="Greenhouse Gas Reporting Program rulemaking notices",
+        authority="U.S. Environmental Protection Agency",
+        jurisdiction="us",
+        topics=("ghgrp", "greenhouse-gas", "reporting", "emissions",
+                "energy", "oil-gas", "climate"),
+        url="https://www.epa.gov/ghgreporting/rulemaking-notices-ghg-reporting",
+        published_on=None,
+        screening_summary=(
+            "EPA lists every proposed, interim and final rule for the "
+            "Greenhouse Gas Reporting Program (40 CFR Part 98), including "
+            "reporting-year deadline extensions and changes to the petroleum "
+            "and natural gas subpart W."
+        ),
+        review_focus=(
+            "Open the new notice, confirm whether it is proposed, interim or "
+            "final, which subparts and reporting years it touches, and any "
+            "new submission deadline or comment period."
+        ),
+    ),
+    OfficialSource(
+        source_id="epa-oil-gas-air-rules",
+        title="Actions and notices about oil and natural gas air rules",
+        authority="U.S. Environmental Protection Agency",
+        jurisdiction="us",
+        topics=("oil-gas", "methane", "energy", "emissions", "air",
+                "climate"),
+        url=(
+            "https://www.epa.gov/controlling-air-pollution-oil-and-natural-"
+            "gas-industry/actions-and-notices-about-oil-and-natural-gas"
+        ),
+        published_on=None,
+        screening_summary=(
+            "EPA's page for the oil and natural gas methane and VOC standards "
+            "(NSPS OOOOb and emission guidelines OOOOc) lists proposals, "
+            "reconsiderations, final rules and compliance-date changes."
+        ),
+        review_focus=(
+            "Open the new action, confirm its Federal Register status, which "
+            "sources and equipment it covers, and whether it moves a "
+            "compliance date or a state plan deadline."
+        ),
+    ),
+    OfficialSource(
+        source_id="epa-power-plant-ghg-standards",
+        title="Greenhouse gas standards and guidelines for fossil fuel-fired power plants",
+        authority="U.S. Environmental Protection Agency",
+        jurisdiction="us",
+        topics=("power-plants", "electricity", "utilities", "energy",
+                "emissions", "air", "climate"),
+        url=(
+            "https://www.epa.gov/stationary-sources-air-pollution/"
+            "greenhouse-gas-standards-and-guidelines-fossil-fuel-fired-power"
+        ),
+        published_on=None,
+        screening_summary=(
+            "EPA's page for the Clean Air Act carbon pollution standards for "
+            "new and existing fossil fuel-fired power plants, including "
+            "repeal and rescission actions and their effective dates."
+        ),
+        review_focus=(
+            "Open the new action, confirm whether it is proposed or final, "
+            "which units it covers, and whether it changes a compliance or "
+            "state plan date."
+        ),
+    ),
+    OfficialSource(
+        source_id="epa-methane-super-emitter",
+        title="Methane Super Emitter Program",
+        authority="U.S. Environmental Protection Agency",
+        jurisdiction="us",
+        topics=("methane", "oil-gas", "energy", "emissions", "air",
+                "climate"),
+        url="https://www.epa.gov/compliance/methane-super-emitter-program",
+        published_on=None,
+        screening_summary=(
+            "EPA's page for the program that lets approved third parties "
+            "report large methane releases at oil and gas sites, with the "
+            "program's implementation dates and notifier status."
+        ),
+        review_focus=(
+            "Open the change, confirm any new implementation date, approved "
+            "notifier or reporting duty for owners and operators."
+        ),
+    ),
 )
 
 
@@ -575,8 +661,24 @@ def change_records_from_evidence(
     return records
 
 
-def sweep_record(checked: int, changed: int, failed: list[str]) -> dict[str, Any]:
-    return {
+def sweep_record(
+    checked: int,
+    changed: int,
+    failed: list[str],
+    *,
+    checked_ids: list[str] | None = None,
+    baseline_ids: list[str] | None = None,
+    failure_types: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """A sweep line in the change log.
+
+    WG4  a sweep names the sources it actually retrieved (checked_source_ids),
+         so a source registered after the sweep is never mistaken for one it
+         checked; baseline_source_ids are first retrievals (nothing to compare
+         yet); failure_types holds only the error class per failed source,
+         never the error text.
+    """
+    record = {
         "schema": CHANGE_LOG_SCHEMA,
         "type": "sweep",
         "at": _utc_now(),
@@ -584,6 +686,15 @@ def sweep_record(checked: int, changed: int, failed: list[str]) -> dict[str, Any
         "changed": changed,
         "failed_source_ids": sorted(failed),
     }
+    if checked_ids is not None:
+        record["checked_source_ids"] = sorted(checked_ids)
+    if baseline_ids is not None:
+        record["baseline_source_ids"] = sorted(baseline_ids)
+    if failure_types is not None:
+        record["failure_types"] = {
+            str(key): str(value) for key, value in sorted(failure_types.items())
+        }
+    return record
 
 
 def append_change_records(
