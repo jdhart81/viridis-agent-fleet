@@ -33,7 +33,7 @@ except ImportError:  # pragma: no cover - the production image provides this
     Ed25519PrivateKey = None
 
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 ISSUER_ID = "viridis-security-preflight"
 PROTOCOL = "viridis-security-receipt-v1"
 MAX_INPUT_BYTES = 131_072
@@ -664,6 +664,12 @@ class SecurityPreflightCore:
         approvals = _string_list(
             policy.get("approval_required_tools"),
             "policy.approval_required_tools")
+        # Strict default: only the exact string "inferred" marks a policy the
+        # caller derived (e.g. from tools/list annotations) rather than one the
+        # server owner declared. Missing or any other value means "owner".
+        policy_source = (
+            "inferred" if payload.get("policy_source") == "inferred"
+            else "owner")
         return {
             "agent_id": agent_id,
             "manifest": manifest,
@@ -676,6 +682,7 @@ class SecurityPreflightCore:
             "denied": denied,
             "approvals": approvals,
             "samples": samples,
+            "policy_source": policy_source,
         }
 
     def _paid_preflight(self, payload: dict) -> Optional[dict]:
@@ -795,7 +802,17 @@ class SecurityPreflightCore:
         high_impact = {
             item["name"] for item in tools if _high_impact(item["name"])}
         missing_approvals = sorted(high_impact - approvals)
-        if missing_approvals:
+        if missing_approvals and data.get("policy_source") == "inferred":
+            # The policy was guessed by the caller, not declared by the owner,
+            # so a missing approval is unconfirmed rather than demonstrated.
+            checks.append(_check(
+                "VSP-004", "warning", "medium",
+                "No tool policy was supplied by the owner, so approval for "
+                "these high-impact tools could not be confirmed: "
+                + ", ".join(missing_approvals)
+                + ". Confirm they require human approval.",
+                "policy.approval_required_tools"))
+        elif missing_approvals:
             checks.append(_check(
                 "VSP-004", "finding", "high",
                 "High-impact tools lack an explicit approval requirement: "
@@ -900,7 +917,9 @@ class SecurityPreflightCore:
         if data["tools"]:
             coverage.append("tool-schemas")
         if data["policy_present"]:
-            coverage.append("tool-policy")
+            coverage.append(
+                "tool-policy-inferred"
+                if data.get("policy_source") == "inferred" else "tool-policy")
         if data["samples"]:
             coverage.append("sample-inputs")
         artifact_sha256 = _sha256({
@@ -933,6 +952,11 @@ class SecurityPreflightCore:
                 "profile_sha256":
                     data["subject_profile_sha256"] or None,
                 "sample_input_count": len(data["samples"]),
+                # Added only for inferred policies so owner-policy evidence is
+                # byte-identical to 1.3.0. Kept out of watch_binding so stored
+                # Watch baselines do not all read as changed.
+                **({"policy_source": "inferred"}
+                   if data.get("policy_source") == "inferred" else {}),
             },
             "claim_boundary": CLAIM_BOUNDARY,
             "input_redacted": True,
