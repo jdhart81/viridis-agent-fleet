@@ -52,10 +52,10 @@ HOSTED_BUILD = "h1115b"         # names the publish tag: registry-meta-v<HOSTED_
 META_KEY = "io.modelcontextprotocol.registry/publisher-provided"
 
 HOLD = {
-    # Listing 1.3.1 now records release 1.4.0 (_meta); the listing version
+    # Listing 1.3.1 now records release 1.5.0 (_meta); the listing version
     # stays frozen at 1.3.1 while held. The copy under GitHub review was
     # published on release 1.2.0. Not republished while GitHub reviews it.
-    "security-preflight": "listing frozen during GitHub MCP Registry review (1.3.1; reviewed copy on release 1.2.0, repo on 1.4.0)",
+    "security-preflight": "listing frozen during GitHub MCP Registry review (1.3.1; reviewed copy on release 1.2.0, repo on 1.5.0)",
 }
 # Servers that run outside the hosted gateway and report their own release as
 # serverInfo.version: the listing version is the release in agent.yaml (RM8).
