@@ -132,18 +132,52 @@ _DESTRUCTIVE = _ToolAnnotations(readOnlyHint=False, destructiveHint=True,
                                 idempotentHint=False, openWorldHint=False)
 
 
+# FI1-FI4: one item sent flat, at the top level (assembly, unit_system,
+# dimensions, id), is read as a list of one. The SDK otherwise drops those
+# names and the call computes nothing. Only the caller's own values are moved
+# into the item; nothing is defaulted, and an explicit items argument wins.
+_FLAT_ITEM_KEYS = ("id", "assembly", "unit_system", "dimensions")
+_FlatId = _arg(Optional[str], "For a single item sent without 'items': its label.")
+_FlatAssembly = _arg(Optional[str], "For a single item sent without 'items': what is "
+                     "being built (as items[].assembly).")
+_FlatUnitSystem = _arg(Optional[str], "For a single item sent without 'items': imperial "
+                       "or SI (as items[].unit_system).")
+_FlatDimensions = _arg(Optional[Dict[str, Any]], "For a single item sent without 'items': "
+                       "the measurements, each as {value, unit} (as items[].dimensions).")
+
+
+def _flat_item(items: Any, flat: Dict[str, Any]) -> Any:
+    """FI1: items as sent when present; else one item from the flat values
+    the caller sent (FI2); else None, so the engine's own error answers (FI3)."""
+    if items is not None:
+        return items
+    item = {k: flat[k] for k in _FLAT_ITEM_KEYS if flat.get(k) is not None}
+    if "assembly" not in item and "dimensions" not in item:
+        return None
+    return [item]
+
+
 @mcp.tool(annotations=_READ)
 async def calculate_takeoff(items: _Items = None,
                             options: Optional[Dict[str, Any]] = None,
                             payment_ref: Optional[str] = None,
-                            request_id: Optional[str] = None) -> str:
+                            request_id: Optional[str] = None,
+                            assembly: _FlatAssembly = None,
+                            unit_system: _FlatUnitSystem = None,
+                            dimensions: _FlatDimensions = None,
+                            id: _FlatId = None) -> str:
     """Calculate an auditable material takeoff from explicit geometry or a
     supported SmartScale/ProtoGen measurement payload. Returns net, explicit
     waste-adjusted, and conservative purchase quantities. This is a planning
     estimate, not a guaranteed material order or professional certification.
     If a call returns indeterminate, the response includes first_call_help.
+    One item may also be sent flat (assembly, unit_system and dimensions at
+    the top level instead of inside items); it is read as a list of one.
     Example arguments: {"items": [{"id": "slab-1", "assembly": "concrete_slab", "unit_system": "imperial", "dimensions": {"length": {"value": "20", "unit": "ft"}, "width": {"value": "30", "unit": "ft"}, "thickness": {"value": "4", "unit": "in"}}}], "options": {}}"""
-    return await _run({"action": "calculate_takeoff", "items": _plain_items(items),
+    items = _flat_item(_plain_items(items), {"id": id, "assembly": assembly,
+                                             "unit_system": unit_system,
+                                             "dimensions": dimensions})
+    return await _run({"action": "calculate_takeoff", "items": items,
                        "options": options or {},
                        **({"payment_ref": payment_ref} if payment_ref else {}),
                        **({"request_id": request_id}
