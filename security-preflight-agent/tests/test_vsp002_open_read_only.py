@@ -140,7 +140,7 @@ def test_t9_end_to_end_open_read_only_passes_with_badge_and_write_tool_reviews()
     assert clean["status"] == "ok"
     assert clean["verdict"] == "pass"
     assert clean["badge"] is not None
-    assert clean["receipt"]["scanner"]["version"] == "1.4.0"
+    assert clean["receipt"]["scanner"]["version"] == "1.5.0"
 
     mixed = run(payload([tool("get_status"), tool("search_docs"),
                          tool("create_record")]))
