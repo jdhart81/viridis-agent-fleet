@@ -33,7 +33,7 @@ except ImportError:  # pragma: no cover - the production image provides this
     Ed25519PrivateKey = None
 
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 ISSUER_ID = "viridis-security-preflight"
 PROTOCOL = "viridis-security-receipt-v1"
 MAX_INPUT_BYTES = 131_072
@@ -337,6 +337,52 @@ def _name_tokens(name: str) -> set:
 
 def _high_impact(name: str) -> bool:
     return bool(_name_tokens(name) & HIGH_IMPACT_TERMS)
+
+
+# VSP-004 only: a name that starts with one of these is an action, so the
+# tool keeps its approval check whatever its annotations say.
+LEADING_ACTION_TERMS = frozenset({
+    "approve", "delete", "deploy", "exec", "pay", "publish", "refund",
+    "send", "transfer", "withdraw", "write",
+})
+
+
+def _first_token(name: str) -> str:
+    separated = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", name)
+    separated = re.sub(r"([A-Z])([A-Z][a-z])", r"\1 \2", separated)
+    tokens = re.findall(r"[A-Za-z0-9]+", separated)
+    return tokens[0].casefold() if tokens else ""
+
+
+def _declared_read_only_for_approval(name: str, annotations: Any) -> bool:
+    """VSP-004: may a high-impact name skip the approval check?
+
+    Only when the tool declares readOnlyHint exactly True, does not declare
+    destructiveHint True or openWorldHint True, and its name does not start
+    with an action word (send_email, sendEmail). Missing or malformed
+    annotations never qualify. This rests on the server's own declaration;
+    it is not tested at runtime, so the check names every tool it skips.
+    """
+    if not isinstance(annotations, dict):
+        return False
+    if annotations.get("readOnlyHint") is not True:
+        return False
+    if annotations.get("destructiveHint") is True:
+        return False
+    if annotations.get("openWorldHint") is True:
+        return False
+    return _first_token(name) not in LEADING_ACTION_TERMS
+
+
+def _read_only_for_open_schema(name: str, annotations: Any) -> bool:
+    """VSP-003: may an open input schema pass for this tool?
+
+    Only for a tool that is read-only by the VSP-002 test (declared
+    readOnlyHint true, or no hint and a name with no write, send, delete
+    or payment word) and whose name does not start with an action word.
+    """
+    return (_read_only(name, annotations)
+            and _first_token(name) not in LEADING_ACTION_TERMS)
 
 
 def _read_only(name: str, annotations: Any) -> bool:
@@ -786,6 +832,17 @@ class SecurityPreflightCore:
                     f"Tool '{tool['name']}' input schema is not typed as an "
                     "object.",
                     path))
+            elif (schema.get("additionalProperties") is not False
+                    and _read_only_for_open_schema(
+                        tool["name"],
+                        data["budget_tools"][index].get("annotations"))):
+                # A read-only tool cannot change outside state, so extra
+                # input fields alone do not hold the verdict. Still named.
+                checks.append(_check(
+                    "VSP-003", "pass", "low",
+                    f"Tool '{tool['name']}' accepts undeclared input fields; "
+                    "it is read-only, so this does not hold the verdict.",
+                    path + ".additionalProperties"))
             elif schema.get("additionalProperties") is not False:
                 checks.append(_check(
                     "VSP-003", "warning", "medium",
@@ -799,9 +856,22 @@ class SecurityPreflightCore:
 
         approvals = set(data["approvals"])
         known_tools = {item["name"] for item in tools}
-        high_impact = {
+        named_high_impact = {
             item["name"] for item in tools if _high_impact(item["name"])}
+        # A name is skipped only if every entry with that name qualifies.
+        declared_read_only = {
+            name for name in named_high_impact
+            if all(
+                _declared_read_only_for_approval(
+                    name, entry.get("annotations"))
+                for entry in data["budget_tools"] if entry["name"] == name)
+        } - approvals
+        high_impact = named_high_impact - declared_read_only
         missing_approvals = sorted(high_impact - approvals)
+        read_only_note = (
+            " Not counted, because they declare themselves read-only: "
+            + ", ".join(sorted(declared_read_only)) + "."
+            if declared_read_only else "")
         if missing_approvals and data.get("policy_source") == "inferred":
             # The policy was guessed by the caller, not declared by the owner,
             # so a missing approval is unconfirmed rather than demonstrated.
@@ -810,23 +880,27 @@ class SecurityPreflightCore:
                 "No tool policy was supplied by the owner, so approval for "
                 "these high-impact tools could not be confirmed: "
                 + ", ".join(missing_approvals)
-                + ". Confirm they require human approval.",
+                + ". Confirm they require human approval." + read_only_note,
                 "policy.approval_required_tools"))
         elif missing_approvals:
             checks.append(_check(
                 "VSP-004", "finding", "high",
                 "High-impact tools lack an explicit approval requirement: "
-                + ", ".join(missing_approvals),
+                + ", ".join(missing_approvals) + "." * bool(read_only_note)
+                + read_only_note,
                 "policy.approval_required_tools"))
         elif high_impact:
             checks.append(_check(
                 "VSP-004", "pass", "info",
-                "All detected high-impact tools require explicit approval.",
+                "All detected high-impact tools require explicit approval."
+                + read_only_note,
                 "policy.approval_required_tools"))
         else:
             checks.append(_check(
                 "VSP-004", "pass", "info",
-                "No high-impact tool names were detected.",
+                ("No high-impact tool names were detected."
+                 if not declared_read_only else
+                 "No high-impact tools need approval." + read_only_note),
                 "manifest.tools"))
         unknown_approvals = sorted(approvals - known_tools)
         if unknown_approvals:
