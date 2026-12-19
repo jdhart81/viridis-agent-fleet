@@ -70,8 +70,19 @@ class FlatItemCalls(unittest.TestCase):
 
     def test_fi4_flat_without_unit_system_is_not_defaulted(self):
         sent = {k: v for k, v in ITEM.items() if k != "unit_system"}
+        # QT12: units that disagree give no system, so none is defaulted.
+        sent["dimensions"] = {**ITEM["dimensions"],
+                              "thickness": {"value": "100", "unit": "mm"}}
         out = call(sent)
         self.assertEqual((out["status"], out["field"]), ("error", "unit_system"))
+
+    def test_fi4_qt12_flat_system_read_from_agreeing_units(self):
+        sent = {k: v for k, v in ITEM.items() if k != "unit_system"}
+        out = call(sent)
+        self.assertEqual(out["status"], "ok", out)
+        geometry = out["data"]["line_items"][0]["geometry"]
+        self.assertEqual((geometry["unit_system"], geometry["unit_system_basis"]),
+                         ("imperial", "dimension_units"))
 
     def test_schema_documents_flat_names_and_keeps_items_optional(self):
         tools = asyncio.run(adapter.mcp.list_tools())
