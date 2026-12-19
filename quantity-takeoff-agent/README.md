@@ -35,7 +35,10 @@ route below (the first 10 calls per day are free, no key):
 It returns one determinate `ready_mix_concrete` line: `net_qty` `7.407`,
 `exact_qty` `7.778` and `purchase_qty` `7.78` yd3. Every item needs
 `assembly`, `unit_system` and `dimensions` (each as `{value, unit}`); a call
-without `items` computes nothing. The curl form and a full response are under
+without `items` computes nothing. If `unit_system` is left out and every
+dimension's unit belongs to one system (all imperial or all SI), that system
+is used and the result says so (`geometry.unit_system_basis`
+`"dimension_units"`); mixed units still need it stated. The curl form and a full response are under
 [Worked example](#worked-example-copy-paste).
 
 ## MCP

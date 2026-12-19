@@ -14,6 +14,13 @@ QT11 A dimension written as one "<number> <unit>" string ("20 ft", "4in") is
      read as {value, unit} only when the unit names a unit of that dimension's
      own conversion group; a second unit given for it must name the same pack
      unit. Anything else (no unit, ' or ", "20 ft 6 in") fails as before.
+QT12 An item that states no unit_system anywhere takes it from its own
+     dimensions' explicit units, only when every one of them that names a pack
+     unit belongs to the same pack unit system; geometry then records
+     unit_system_basis "dimension_units". A stated unit_system is never
+     overridden; mixed systems, or no unit-bearing dimension, fail as before.
+     unit_system feeds no arithmetic: every conversion uses each dimension's
+     own unit (QT5), so quantities equal the same item with it stated.
 """
 
 from __future__ import annotations
@@ -150,6 +157,36 @@ def _split_number_unit(raw: Any, group: str) -> Optional[tuple[str, str]]:
     if not match or _canonical_unit(match.group(2), group) is None:
         return None
     return match.group(1), match.group(2)
+
+
+def _unit_system_of(unit: Any) -> Optional[str]:
+    """QT12: the pack unit system a unit spelling belongs to, or None."""
+    for group in PACK["unit_conversions"]:
+        canonical = _canonical_unit(str(unit), group)
+        if canonical is None:
+            continue
+        for system, units in PACK["unit_systems"].items():
+            if canonical in units:
+                return system
+    return None
+
+
+def _dimension_unit_spellings(dimensions: dict, dimension_units: dict) -> list:
+    """QT12: the units the caller wrote for each dimension, as sent."""
+    spellings = []
+    for name, entry in dimensions.items():
+        raw = entry.get("value") if isinstance(entry, dict) else entry
+        if isinstance(entry, dict) and entry.get("unit"):
+            spellings.append(entry["unit"])
+        elif dimension_units.get(name):
+            spellings.append(dimension_units[name])
+        if isinstance(raw, str):
+            for group in PACK["unit_conversions"]:
+                embedded = _split_number_unit(raw, group)
+                if embedded:
+                    spellings.append(embedded[1])
+                    break
+    return spellings
 
 
 def _is_count_unit(unit: Any, name: str) -> bool:
@@ -593,12 +630,22 @@ class QuantityTakeoffCore:
             dimensions = dimensions["values"]
         if not isinstance(dimensions, dict):
             raise IndeterminateError("missing required dimensions", "dimensions", dimensions)
-        unit_system = self._normalize_unit_system(unit_system or dimensions.get("unit_system"))
+        unit_system = unit_system or dimensions.get("unit_system")
         dimensions = {key: value for key, value in dimensions.items()
                       if key not in {"unit_system", "units", "values"}}
-        return {"dimensions": dimensions, "dimension_units": dimension_units,
-                "unit_system": unit_system, "measurement_source": measurement_source,
-                "conversions": []}
+        basis = None
+        if unit_system in (None, ""):                                  # QT12
+            systems = {_unit_system_of(unit) for unit in
+                       _dimension_unit_spellings(dimensions, dimension_units)} - {None}
+            if len(systems) == 1:
+                unit_system, basis = systems.pop(), "dimension_units"
+        unit_system = self._normalize_unit_system(unit_system)
+        ctx = {"dimensions": dimensions, "dimension_units": dimension_units,
+               "unit_system": unit_system, "measurement_source": measurement_source,
+               "conversions": []}
+        if basis:
+            ctx["unit_system_basis"] = basis
+        return ctx
 
     @staticmethod
     def _convert(value: Decimal, from_unit: str, to_unit: str,
@@ -786,6 +833,8 @@ class QuantityTakeoffCore:
             },
             "formula": formula, "operands": operands,
             "geometry": {"unit_system": ctx["unit_system"],
+                         **({"unit_system_basis": ctx["unit_system_basis"]}
+                            if ctx.get("unit_system_basis") else {}),
                          "measurement_source": ctx["measurement_source"],
                          "conversions": deepcopy(ctx["conversions"])},
             "source_ids": sorted(all_sources),

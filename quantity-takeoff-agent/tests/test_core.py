@@ -80,6 +80,8 @@ class QuantityTakeoffInvariants(unittest.TestCase):
     def test_QT3_geometry_validation_fails_loud(self):
         missing_system = slab()
         missing_system.pop("unit_system")
+        # QT12 reads a system from units that all agree; mixed ones stay refused.
+        missing_system["dimensions"]["thickness"] = {"value": "100", "unit": "mm"}
         response = call(self.core, {"action": "calculate_takeoff",
                                     "items": [missing_system], "options": {}})
         self.assertEqual(response["status"], "error")

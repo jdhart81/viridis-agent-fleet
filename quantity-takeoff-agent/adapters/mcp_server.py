@@ -76,7 +76,9 @@ try:
             description="What is being built. One of: " + ", ".join(_ASSEMBLIES) + ".")
         unit_system: Optional[str] = _Field(
             None, examples=["imperial"],
-            description="One of: " + ", ".join(_UNIT_SYSTEMS) + ".")
+            description="One of: " + ", ".join(_UNIT_SYSTEMS) + ". If left out, it is "
+                        "read from the dimensions' units when they all belong to "
+                        "one system; mixed units need it stated.")
         dimensions: Optional[Dict[str, Any]] = _Field(
             None, examples=[{"length": {"value": "20", "unit": "ft"},
                              "width": {"value": "30", "unit": "ft"},
