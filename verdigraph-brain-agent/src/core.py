@@ -36,10 +36,17 @@ VB5 Every build result carries provenance: extractor id, engine
     version, input_bytes length, input_sha256.
 VB6 process() never raises on bad input — structured error envelopes
     always (fleet C1 contract).
+VB7 A content problem the caller can fix (not JSON, not a JSON object,
+    a field of the wrong type, nothing to compile) is a ValidationError on
+    field "content" whose message names the format, what was wrong and a
+    corrected example — never "internal error". Only the error changes:
+    every input that built before builds identically (same brain_id), and
+    the vendored engine (TS-parity) is not modified.
 """
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -53,6 +60,34 @@ logger = logging.getLogger(__name__)
 ENGINE = "verdigraph-neurogenesis (vendored brain.py)"
 SUPPORTED_FORMATS = ("verdigraph_genome", "claude_project_export",
                      "openai_assistant", "prompt_list", "auto")
+
+# VB7: per JSON format, the minimal accepted shape (an example a caller can
+# copy), and the top-level fields the engine reads as text or as a list.
+CONTENT_EXAMPLES = {
+    "verdigraph_genome": '{"agent_name": "my-agent", "initial_nodes": '
+                         '["planner", "executor"]}',
+    "claude_project_export": '{"name": "My project", "instructions": '
+                             '"You are ...", "knowledge": [{"name": "faq", '
+                             '"content": "..."}], "tools": [{"name": '
+                             '"search", "description": "..."}]}',
+    "openai_assistant": '{"name": "My assistant", "instructions": "You are '
+                        '...", "tools": [{"type": "code_interpreter"}]}',
+}
+_TEXT_FIELDS = {          # read with .strip(): a non-empty non-string fails
+    "verdigraph_genome": ("agent_name", "purpose"),
+    "claude_project_export": ("name", "instructions"),
+    "openai_assistant": ("name", "instructions"),
+}
+
+def _content_problem(fmt: str, problem: str) -> "ValidationError":
+    """VB7: a fixable content error, with the format's corrected example."""
+    example = CONTENT_EXAMPLES.get(fmt)
+    message = f"content is not a valid {fmt}: {problem}"
+    if example:
+        message += f". Example content: {example}"
+    return ValidationError(message, field="content", value=fmt,
+                           constraint=(f"{fmt} content: {example}" if example
+                                       else f"{fmt} content"))
 
 
 # --------------------------------------------------------------------------- #
@@ -168,10 +203,53 @@ class VerdigraphBrainCore(AgentCore):
             fmt = detected
         return fmt
 
+    @staticmethod
+    def _check_content(fmt: str, raw: bytes) -> None:
+        """VB7: shape problems the engine would fail on, said plainly.
+        Read-only: the bytes handed to the engine are unchanged."""
+        if fmt not in CONTENT_EXAMPLES:
+            return
+        try:
+            parsed = json.loads(raw.decode("utf-8"))
+        except ValueError as e:
+            raise _content_problem(fmt, f"content must be JSON text ({e.msg} "
+                                        f"at line {e.lineno} column {e.colno})")
+        if not isinstance(parsed, dict):
+            kind = ("an array" if isinstance(parsed, list) else
+                    "a string" if isinstance(parsed, str) else
+                    type(parsed).__name__)
+            hint = (" (send one object, not a list of them)"
+                    if isinstance(parsed, list) else "")
+            raise _content_problem(fmt, f"content must be one JSON object, got "
+                                        f"{kind}{hint}")
+        for name in _TEXT_FIELDS[fmt]:
+            value = parsed.get(name)
+            if value and not isinstance(value, str):
+                raise _content_problem(fmt, f"'{name}' must be a string, got "
+                                            f"{type(value).__name__}")
+
+    @staticmethod
+    def _extract(fmt: str, raw: bytes):
+        """VB7: the engine's own input errors become a ValidationError on
+        content. Inputs the engine accepts reach it unchanged (same bytes)."""
+        VerdigraphBrainCore._check_content(fmt, raw)
+        try:
+            return extract(fmt, raw)
+        except ValueError as e:
+            text = str(e)
+            prefix = f"{fmt}: "
+            raise _content_problem(fmt, text[len(prefix):]
+                                   if text.startswith(prefix) else text)
+        except (TypeError, AttributeError, KeyError) as e:
+            # The object passed the checks above, so the engine failed on a
+            # field of the wrong shape inside it.
+            raise _content_problem(fmt, "a field has the wrong type or shape "
+                                        f"({type(e).__name__}: {e})")
+
     def _build(self, data: dict) -> dict:
         raw = self._content_bytes(data)
         fmt = self._resolve_format(data, raw)
-        brain = extract(fmt, raw)                                    # VB1
+        brain = self._extract(fmt, raw)                              # VB1
         report = report_to_dict(verify_brain(brain))                 # VB2
         self._builds += 1
         result = {
@@ -209,7 +287,7 @@ class VerdigraphBrainCore(AgentCore):
         """VB3: recompute from content, compare against claimed ids."""
         raw = self._content_bytes(data)
         fmt = self._resolve_format(data, raw)
-        brain = extract(fmt, raw)
+        brain = self._extract(fmt, raw)
         report = report_to_dict(verify_brain(brain))
         claimed_id = data.get("brain_id")
         claimed_hash = data.get("content_hash")
