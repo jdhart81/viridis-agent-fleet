@@ -159,6 +159,69 @@ def _split_number_unit(raw: Any, group: str) -> Optional[tuple[str, str]]:
     return match.group(1), match.group(2)
 
 
+# QT13: a dimension the engine cannot read is still refused exactly as before
+# (same field, same value), but the message says what could not be read and
+# gives a corrected {value, unit} example the caller can send back. Nothing
+# here is ever used to compute: the example is text in the error only.
+_EXAMPLE_UNITS = {"length_ft": ("ft", "m"), "area_ft2": ("ft2", "m2"),
+                  "volume_ft3": ("yd3", "m3"), "mass_lb": ("lb", "kg")}
+_THOUSANDS = re.compile(r"^\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?)\s*(.*?)\s*$")
+_PLAIN_NUMBER = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*$")
+_FEET_INCHES = re.compile(
+    r"""^\s*(\d+)\s*(?:'|ft\.?|feet|foot)\s*-?\s*(\d+(?:\.\d+)?)\s*(?:"|''|in\.?|inch|inches)\s*$""",
+    re.IGNORECASE)
+_FEET_MARK = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*'\s*$")
+_INCH_MARK = re.compile(r"""^\s*(\d+(?:\.\d+)?)\s*(?:"|'')\s*$""")
+
+
+def _example(value: str, unit: str) -> str:
+    return json.dumps({"value": value, "unit": unit})
+
+
+def _unreadable_dimension_message(name: str, raw: Any, group: str) -> str:
+    """QT13: why ``raw`` was not read for dimension ``name``, with an example."""
+    first, metric = _EXAMPLE_UNITS.get(group, ("ft", "m"))
+    units = ", ".join(sorted(PACK["unit_conversions"].get(group, {})))
+    if isinstance(raw, (int, float, Decimal)) and not isinstance(raw, bool):
+        raw = str(raw)
+    text = str(raw)
+    shown = text if len(text) <= 40 else text[:37] + "..."
+    plain = _PLAIN_NUMBER.match(text)
+    if plain:
+        number = plain.group(1)
+        return (f"dimension '{name}' has no explicit unit: {shown!r} is a number "
+                f"without a unit. Send it with its unit, for example "
+                f"{_example(number, first)} or {_example(number, metric)}")
+    if group == "length_ft":
+        both = _FEET_INCHES.match(text)
+        if both:
+            inches = Decimal(both.group(1)) * 12 + Decimal(both.group(2))
+            return (f"dimension '{name}' {shown!r} is not read: send one number and "
+                    f"one unit, for example {_example(_plain(inches), 'in')}")
+        feet = _FEET_MARK.match(text)
+        if feet:
+            return (f"dimension '{name}' {shown!r} is not read: foot and inch marks "
+                    f"(' and \") are not read; for example "
+                    f"{_example(feet.group(1), 'ft')}")
+        inch = _INCH_MARK.match(text)
+        if inch:
+            return (f"dimension '{name}' {shown!r} is not read: foot and inch marks "
+                    f"(' and \") are not read; for example "
+                    f"{_example(inch.group(1), 'in')}")
+    grouped = _THOUSANDS.match(text)
+    if grouped:
+        number = grouped.group(1).replace(",", "")
+        tail = grouped.group(2)
+        examples = (_example(number, tail) if tail and _canonical_unit(tail, group)
+                    else f"{_example(number, first)} or {_example(number, metric)}")
+        return (f"dimension '{name}' {shown!r} is not read: write the number "
+                f"without thousands separators (a decimal comma is not read "
+                f"either), for example {examples}")
+    return (f"dimension '{name}' {shown!r} is not one number followed by one unit "
+            f"this tool reads for {name} ({units}); for example "
+            f"{_example('20', first)} or {_example('6', metric)}")
+
+
 def _unit_system_of(unit: Any) -> Optional[str]:
     """QT12: the pack unit system a unit spelling belongs to, or None."""
     for group in PACK["unit_conversions"]:
@@ -674,8 +737,11 @@ class QuantityTakeoffCore:
                     raw, unit = embedded
             else:
                 if "value" not in entry or not entry.get("unit"):
-                    raise ValidationError(f"dimension '{name}' requires value and unit",
-                                          name, entry, "{value, unit}")
+                    message = f"dimension '{name}' requires value and unit"
+                    if entry.get("value") not in (None, "") and not entry.get("unit"):
+                        message += " (" + _unreadable_dimension_message(   # QT13
+                            name, entry.get("value"), group) + ")"
+                    raise ValidationError(message, name, entry, "{value, unit}")
                 raw, unit = entry["value"], str(entry["unit"])
                 if embedded:
                     raw = self._same_unit(name, embedded, unit, group)
@@ -688,8 +754,9 @@ class QuantityTakeoffCore:
                 raw, unit = embedded
             else:
                 if not unit:
-                    raise ValidationError(f"dimension '{name}' has no explicit unit", name,
-                                          entry, "{value, unit} or dimension_units mapping")
+                    raise ValidationError(                                # QT13
+                        _unreadable_dimension_message(name, entry, group), name,
+                        entry, "{value, unit} or dimension_units mapping")
                 raw = entry
         value = _decimal(raw, name, strictly_positive=True)
         converted = self._convert(value, unit, to_unit, group)
