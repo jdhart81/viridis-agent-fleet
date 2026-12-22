@@ -498,13 +498,25 @@ class NeurogenesisCore(AgentCore):
     def _route_task(self, data: dict) -> dict:
         self._ensure_router_state()
         doc = data.get("task")
+        # NG10: submit_evaluation names a task's label task_id; route_task's
+        # own name is id. A task that carries only task_id is read with that
+        # same label (the caller's own value, moved, never invented). An
+        # explicit id always wins.
+        if (isinstance(doc, dict) and not str(doc.get("id") or "").strip()
+                and isinstance(doc.get("task_id"), (str, int))
+                and not isinstance(doc.get("task_id"), bool)
+                and str(doc.get("task_id")).strip()):
+            doc = {**doc, "id": str(doc["task_id"]).strip()}
         if not isinstance(doc, dict) or not str(doc.get("id") or "").strip():
             raise ValidationError(
                 "task is required: {id, task_type, expected_input_tokens, "
                 "expected_output_tokens, min_quality [0,1], risk?, "
                 "requires_local?, required_capabilities?, "
                 "cost/latency/energy ceilings?, allow_reuse?, "
-                "allow_defer/value_score/urgency?, baselines?}",
+                "allow_defer/value_score/urgency?, baselines?}. Example: "
+                '{"task": {"id": "t-1", "task_type": "analysis", '
+                '"expected_input_tokens": 1200, "expected_output_tokens": '
+                '400, "min_quality": 0.7}}',
                 field="task", constraint="object with non-empty id")
         task = TaskProfile(**self._filter_fields(TaskProfile, doc))
         if not self._profiles and not task.should_defer():

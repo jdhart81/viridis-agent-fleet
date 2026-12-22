@@ -177,7 +177,11 @@ async def route_task(task: Dict[str, Any],
     include quality, reliability, locality, capabilities, context, cost,
     latency, and energy. Optional baselines quantify predicted savings.
     Explicit allow_defer/value/urgency fields may produce a no-work decision;
-    no result is then claimed. Returns a hash-bound decision receipt."""
+    no result is then claimed. Returns a hash-bound decision receipt.
+    The task's label is id (task_id, as submit_evaluation names it, is read
+    the same way). Example arguments: {"task": {"id": "t-1", "task_type":
+    "analysis", "expected_input_tokens": 1200, "expected_output_tokens": 400,
+    "min_quality": 0.7}}"""
     return await _run({"action": "route_task", "task": task,
                        **({"request_id": request_id}
                           if request_id is not None else {})})
