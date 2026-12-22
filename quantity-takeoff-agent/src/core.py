@@ -21,6 +21,9 @@ QT12 An item that states no unit_system anywhere takes it from its own
      overridden; mixed systems, or no unit-bearing dimension, fail as before.
      unit_system feeds no arithmetic: every conversion uses each dimension's
      own unit (QT5), so quantities equal the same item with it stated.
+QT14 A size with one comma that fits two readings ("1,200 m": 1200 m or 1.2 m)
+     is refused with a question that names both and no example of either, so
+     a reading is never picked for the caller.
 """
 
 from __future__ import annotations
@@ -167,6 +170,10 @@ _EXAMPLE_UNITS = {"length_ft": ("ft", "m"), "area_ft2": ("ft2", "m2"),
                   "volume_ft3": ("yd3", "m3"), "mass_lb": ("lb", "kg")}
 _THOUSANDS = re.compile(r"^\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?)\s*(.*?)\s*$")
 _PLAIN_NUMBER = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*$")
+# QT14: one comma, then exactly three digits: thousands or a decimal comma.
+# A leading zero ("0,500") cannot start a thousands group, so it is not one.
+_TWO_READINGS = re.compile(r"^\s*([1-9]\d{0,2}),(\d{3})(?![\d,.])\s*(.*?)\s*$")
+_DECIMAL_COMMA = re.compile(r"^\s*0,(\d{3})(?![\d,.])\s*(.*?)\s*$")
 _FEET_INCHES = re.compile(
     r"""^\s*(\d+)\s*(?:'|ft\.?|feet|foot)\s*-?\s*(\d+(?:\.\d+)?)\s*(?:"|''|in\.?|inch|inches)\s*$""",
     re.IGNORECASE)
@@ -176,6 +183,35 @@ _INCH_MARK = re.compile(r"""^\s*(\d+(?:\.\d+)?)\s*(?:"|'')\s*$""")
 
 def _example(value: str, unit: str) -> str:
     return json.dumps({"value": value, "unit": unit})
+
+
+def _which_number_question(name: str, raw: Any, group: str,
+                           unit: Optional[str] = None) -> Optional[str]:
+    """QT14: the question for a size that fits two readings, else None.
+
+    ``unit`` is a unit given beside the value. If the text itself carries a
+    different one, this is not the caller's only problem and None is returned.
+    """
+    match = _TWO_READINGS.match(raw) if isinstance(raw, str) else None
+    if not match:
+        return None
+    whole, digits, tail = match.groups()
+    written = tail if tail and _canonical_unit(tail, group) else None
+    if unit is not None:
+        if tail and (written is None or
+                     _canonical_unit(tail, group) != _canonical_unit(unit, group)):
+            return None
+        written = written or (unit if _canonical_unit(unit, group) else None)
+    label = f" {written}" if written else ""
+    thousands, decimal = whole + digits, _plain(Decimal(f"{whole}.{digits}"))
+    shown = raw if len(raw) <= 40 else raw[:37] + "..."
+    return (f"dimension '{name}' {shown!r} is not read because its comma fits two "
+            f"sizes: which one is meant, {thousands}{label} or {decimal}{label}? "
+            f"They differ 1,000 times, so check the source instead of guessing, "
+            f"then send that number without a comma, "
+            + ("with the same unit" if written else "with its unit ("
+               + ", ".join(sorted(PACK["unit_conversions"].get(group, {}))) + ")")
+            + ", as {value, unit}")
 
 
 def _unreadable_dimension_message(name: str, raw: Any, group: str) -> str:
@@ -208,15 +244,19 @@ def _unreadable_dimension_message(name: str, raw: Any, group: str) -> str:
             return (f"dimension '{name}' {shown!r} is not read: foot and inch marks "
                     f"(' and \") are not read; for example "
                     f"{_example(inch.group(1), 'in')}")
-    grouped = _THOUSANDS.match(text)
-    if grouped:
-        number = grouped.group(1).replace(",", "")
-        tail = grouped.group(2)
+    question = _which_number_question(name, text, group)          # QT14
+    if question:
+        return question
+    decimal = _DECIMAL_COMMA.match(text)
+    grouped = None if text.lstrip().startswith("0") else _THOUSANDS.match(text)
+    if decimal or grouped:
+        number = (f"0.{decimal.group(1)}" if decimal
+                  else grouped.group(1).replace(",", ""))
+        tail = (decimal or grouped).group(2)
         examples = (_example(number, tail) if tail and _canonical_unit(tail, group)
                     else f"{_example(number, first)} or {_example(number, metric)}")
         return (f"dimension '{name}' {shown!r} is not read: write the number "
-                f"without thousands separators (a decimal comma is not read "
-                f"either), for example {examples}")
+                f"without commas, for example {examples}")
     return (f"dimension '{name}' {shown!r} is not one number followed by one unit "
             f"this tool reads for {name} ({units}); for example "
             f"{_example('20', first)} or {_example('6', metric)}")
@@ -455,13 +495,12 @@ class QuantityTakeoffCore:
                 "timestamp": _now()}
 
     async def _paid_preflight(self, payload):
-        """NC1: a request that lacks the inputs this tool computes from is
-        answered before any quota, credit or seat call is spent. The answer is
-        the engine's own error with first_call_help. Anything the engine can
-        attempt returns None here and takes the normal path."""
+        """NC1: a request the engine refuses, for missing inputs or for a value
+        it cannot read, is answered before any quota, credit, seat call or
+        x402 payment is spent. The answer is the engine's own error with
+        first_call_help, from the engine's own code, so the two cannot differ.
+        Anything the engine can answer returns None and takes the normal path."""
         if not isinstance(payload, dict) or payload.get("action") not in {"calculate_takeoff"}:
-            return None
-        if isinstance(payload.get("items"), list):
             return None
         # The class's own process, not an instance wrapper: no gate, no seal.
         answer = await type(self).process(self, dict(payload))
@@ -758,6 +797,9 @@ class QuantityTakeoffCore:
                         _unreadable_dimension_message(name, entry, group), name,
                         entry, "{value, unit} or dimension_units mapping")
                 raw = entry
+        question = _which_number_question(name, raw, group, unit)      # QT14
+        if question:
+            raise ValidationError(question, name, raw, "finite decimal number")
         value = _decimal(raw, name, strictly_positive=True)
         converted = self._convert(value, unit, to_unit, group)
         record = {"field": name, "input_value": str(raw), "input_unit": unit,
