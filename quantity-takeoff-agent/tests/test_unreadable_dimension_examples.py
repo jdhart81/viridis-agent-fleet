@@ -14,6 +14,9 @@ Invariants
   E4 a bare number is never given one guessed unit: both an imperial and a
      metric example are offered;
   E5 readable inputs are unchanged (same quantities as before).
+
+A number that fits two readings ("1,200 ft") has no exact example, so it gets a
+question instead: QT14, test_ambiguous_numbers.py.
 """
 import asyncio
 import json
@@ -63,9 +66,9 @@ LENGTH_CASES = {        # text -> the exact equivalent {value, unit}
     "20'6\"": ("246", "in"),
     "20' 6\"": ("246", "in"),
     "20'-6\"": ("246", "in"),
-    "1,200 ft": ("1200", "ft"),
+    "1,200.5 ft": ("1200.5", "ft"),
 }
-AREA_CASES = {"1,200 sq ft": ("1200", "sq ft"), "1,200 ft2": ("1200", "ft2")}
+AREA_CASES = {"1,200,000 sq ft": ("1200000", "sq ft"), "1,200.5 ft2": ("1200.5", "ft2")}
 
 
 class UnreadableDimensionExamples(unittest.TestCase):
@@ -110,7 +113,7 @@ class UnreadableDimensionExamples(unittest.TestCase):
                 found = examples(call(self.core, [paint(bad)])["message"])
                 self.assertEqual(found, [{"value": value, "unit": unit}])
                 self.assertEqual(qty(call(self.core, [paint(found[0])])),
-                                 qty(call(self.core, [paint({"value": "1200",
+                                 qty(call(self.core, [paint({"value": value,
                                                              "unit": "ft2"})])))
         for bad in ("twenty ft", "20 parsecs", "-"):     # generic examples compute
             for example in examples(call(self.core, [slab(bad)])["message"]):
@@ -127,9 +130,9 @@ class UnreadableDimensionExamples(unittest.TestCase):
                 found = examples(call(self.core, [slab(bad)])["message"])
                 self.assertEqual(found, [{"value": "20", "unit": "ft"},
                                          {"value": "20", "unit": "m"}])
-        found = examples(call(self.core, [paint("1,200")])["message"])
-        self.assertEqual(found, [{"value": "1200", "unit": "ft2"},
-                                 {"value": "1200", "unit": "m2"}])
+        found = examples(call(self.core, [paint("1,200,000")])["message"])
+        self.assertEqual(found, [{"value": "1200000", "unit": "ft2"},
+                                 {"value": "1200000", "unit": "m2"}])
 
     def test_e5_readable_inputs_unchanged(self):
         base = qty(call(self.core, [slab({"value": "20", "unit": "ft"})]))
