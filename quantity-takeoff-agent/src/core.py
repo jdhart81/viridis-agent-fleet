@@ -299,6 +299,9 @@ def _is_count_unit(unit: Any, name: str) -> bool:
             or spelled == name.rstrip("s") or spelled == name.rstrip("s") + "s")
 
 
+NO_QUANTITY_ITEMS_NAMED = 5          # NC3: named in the message; all are listed beside it
+
+
 @dataclass
 class AgentConfig:
     name: str = "quantity-takeoff-agent"
@@ -507,6 +510,51 @@ class QuantityTakeoffCore:
         if isinstance(answer, dict) and answer.get("status") == "error":
             return answer
         return None
+
+    async def _direct_paid_preflight(self, payload):
+        """NC3: NC1 for a route that cannot give a payment back (direct x402, A2A).
+
+        The in-band gate returns what paid for an answer that determined nothing
+        (NC2). A settled x402 payment cannot be returned that way, so a takeoff
+        without one quantity, usually because a size was left out, is refused
+        here first. A partial takeoff has quantities the buyer can use: it passes."""
+        if not isinstance(payload, dict) or payload.get("action") not in {"calculate_takeoff"}:
+            return None
+        answer = await type(self).process(self, dict(payload))
+        if not isinstance(answer, dict):
+            return None
+        if answer.get("status") == "error":
+            return answer
+        data = answer.get("data") or {}
+        if data.get("takeoff_status") != "indeterminate":
+            return None
+        return self._no_quantity_error(data["indeterminate"])
+
+    def _no_quantity_error(self, stuck: list) -> dict:
+        """NC3: name each item that stopped the takeoff and every size it needs."""
+        named = []
+        for item in stuck[:NO_QUANTITY_ITEMS_NAMED]:
+            assembly = item["assembly"]
+            known = PACK["assemblies"].get(assembly) if isinstance(assembly, str) else None
+            text = f"item '{str(item['id'])[:60]}'"
+            if known:
+                text += f" ({assembly})"
+            text += f": {str(item['reason'])[:200]}"
+            if known and str(item["reason"]).startswith("missing required dimension"):
+                text += f"; {assembly} needs {', '.join(known['required_dimensions'])}"
+            named.append(text)
+        if len(stuck) > len(named):
+            named.append(f"and {len(stuck) - len(named)} more, listed in 'indeterminate'")
+        return {
+            **self._err(
+                "no quantity can be worked out from this request, so it is refused "
+                "before payment. " + ". ".join(named) + ". Correct it and send it again",
+                error_type="ValidationError", field=stuck[0]["field"],
+                value=stuck[0]["value"], constraint="at least one item with a quantity"),
+            "takeoff_status": "indeterminate",
+            "indeterminate": deepcopy(stuck),
+            "first_call_help": deepcopy(FIRST_CALL_HELP),
+        }
 
     async def process(self, input_data: dict) -> dict:
         """FC1: a calculation that fails or computes nothing returns a working example.
