@@ -21,7 +21,7 @@ from src.core import (  # noqa: E402
 )
 
 
-def real_ghg_result() -> dict:
+def real_ghg_result(stated_zeros: bool = True) -> dict:
     path = FLEET_ROOT / "ghg-ledger-agent" / "src" / "core.py"
     name = "disclosure_test_real_ghg"
     spec = importlib.util.spec_from_file_location(name, path)
@@ -42,8 +42,13 @@ def real_ghg_result() -> dict:
                 "unit": "kwh",
                 "source": "supplier-specific-test-evidence",
             },
-        }
-    ], {"organization_id": "acme", "reporting_period": "2026",
+        },
+        # DC9: true zeros are stated here, not assumed from silence.
+        {"id": "diesel-0", "activity_type": "stationary_combustion_diesel",
+         "quantity": "0", "unit": "gallons", "region": "US", "year": 2025},
+        {"id": "waste-0", "activity_type": "waste_landfilled_mixed_msw",
+         "quantity": "0", "unit": "short_ton", "region": "US", "year": 2025},
+    ][:None if stated_zeros else 1], {"organization_id": "acme", "reporting_period": "2026",
         "organizational_boundary": "operational_control"})
 
 
@@ -94,6 +99,23 @@ class DisclosureCompilerInvariants(unittest.TestCase):
         self.assertEqual(ghg_citation["audit_sha256"], self.ghg["audit_sha256"])
         self.assertEqual(result["ghg_provenance"]["factor_pack"]["sha256"],
                          self.ghg["factor_pack"]["sha256"])
+
+    def test_dc9_a_scope_nobody_supplied_is_a_gap_not_a_zero(self):
+        electricity_only = real_ghg_result(stated_zeros=False)
+        self.assertEqual(electricity_only["esrs_e1"]["gross_scope_3"], "0.000000")
+        result = self.compile(ghg=electricity_only)
+        self.assertEqual({gap["id"] for gap in result["gaps"]},
+                         {"gross_scope_1", "gross_scope_3"})
+        for gap in result["gaps"]:
+            self.assertIn("not reported as zero", gap["reason"])
+        self.assertEqual(result["draft_status"], "partial")
+        self.assertTrue(self.core.verify_result(result)["valid"])
+        # An optional Scope 3 table of zeros is left out as well.
+        statement = self.core.compile_disclosure(
+            "supplier-statement", facts(), electricity_only,
+            applicable("supplier-statement"))
+        self.assertNotIn("gross_scope_3",
+                         {item["id"] for item in statement["filled_datapoints"]})
 
     def test_dc2_pack_is_versioned_source_linked_and_content_addressed(self):
         listed = self.core.list_frameworks()

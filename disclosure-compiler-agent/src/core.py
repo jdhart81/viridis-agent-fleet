@@ -8,6 +8,10 @@ DC5  Supplied GHG inventories must pass the real GHG-ledger verifier and be curr
 DC6  Canonical content produces a reproducible audit SHA and notary payload.
 DC7  Framework applicability is explicit; only an explicit force can override it.
 DC8  Every result is labeled a draft for professional review with a disclaimer.
+DC9  A scope nobody supplied is a gap, never a reported zero. The ledger totals
+     every scope, so a scope with no activity reads "0.000000"; that is filled
+     only when the inventory holds a calculated line in that scope. A true zero
+     is stated by supplying an activity with quantity 0.
 """
 
 from __future__ import annotations
@@ -209,6 +213,27 @@ def _lookup(container: dict, path: str) -> Any:
             return _MISSING
         current = current[component]
     return current
+
+
+_SCOPE_PATHS = {                                                     # DC9
+    "esrs_e1.gross_scope_1": "scope_1",
+    "esrs_e1.gross_scope_2_location_based": "scope_2",
+    "esrs_e1.gross_scope_2_market_based": "scope_2",
+    "esrs_e1.gross_scope_3": "scope_3",
+    "category_rollups_kg_co2e.scope_3": "scope_3",
+}
+
+
+def _scope_not_supplied(ghg_result: Any, path: str) -> Optional[str]:
+    """DC9: the scope this path reports, when the inventory has no line in it."""
+    scope = _SCOPE_PATHS.get(path)
+    if scope is None or not isinstance(ghg_result, dict):
+        return None
+    for line in ghg_result.get("line_items") or []:
+        if (isinstance(line, dict)
+                and (line.get("classification") or {}).get("scope") == scope):
+            return None
+    return scope
 
 
 def _present(value: Any) -> bool:
@@ -564,6 +589,10 @@ class DisclosureCompilerCore:
             container = company_facts if source_name == "company_facts" else ghg_result
             value = (_lookup(container, expected["path"])
                      if isinstance(container, dict) else _MISSING)
+            unsupplied = (_scope_not_supplied(ghg_result, expected["path"])
+                          if source_name == "ghg_result" else None)
+            if unsupplied:
+                value = _MISSING                                       # DC9
             if point["required"]:
                 required_count += 1
             common = {
@@ -579,8 +608,13 @@ class DisclosureCompilerCore:
                     gaps.append({
                         **common,
                         "status": f"MISSING: {point['id']}",
-                        "reason": (f"required datapoint not supplied at "
-                                   f"{source_name}.{expected['path']}"),
+                        "reason": (
+                            f"the supplied inventory has no {unsupplied} "
+                            f"activity, so this is not reported as zero; add "
+                            f"the activity (quantity 0 states a true zero)"
+                            if unsupplied else
+                            f"required datapoint not supplied at "
+                            f"{source_name}.{expected['path']}"),
                         "excluded_from_filled": True,
                     })
                 continue
