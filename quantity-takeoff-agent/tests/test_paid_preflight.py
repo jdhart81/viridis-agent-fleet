@@ -12,7 +12,11 @@ Invariants
      takeoffs) passes: the preflight returns None;
   P3 the preflight never changes the caller's request and never touches the
      instance's own (gated) process;
-  P4 other actions are not its business.
+  P4 other actions are not its business;
+  P5 (NC3) ``_direct_paid_preflight``, for routes that cannot give a payment back,
+     also refuses a takeoff with no quantity at all, naming each item, what is
+     missing and every size that item needs. One quantity is enough to pass, and
+     what the engine itself answers does not change.
 """
 import asyncio
 import sys
@@ -60,6 +64,16 @@ ANSWERED = {
                            "dimensions": {"length": {"value": "1", "unit": "m"}}}],
     "one unknown assembly": [GOOD, {"id": "x", "assembly": "moon_base"}],
 }
+NO_QUANTITY = {
+    "missing dimension": (ANSWERED["missing dimension"], "width"),
+    "no dimensions": ([{"id": "m", "assembly": "concrete_slab", "unit_system": "SI"}],
+                      "dimensions"),
+    "missing area": ([{"id": "w", "assembly": "drywall", "unit_system": "SI",
+                       "dimensions": {"layers": 1}}], "area"),
+    "missing assembly": ([{"id": "x", "unit_system": "SI", "dimensions": {}}], "assembly"),
+    "unknown assembly": ([{"id": "x", "assembly": "moon_base"}], "assembly"),
+    "assembly not text": ([{"id": "x", "assembly": {"a": [1]}}], "assembly"),
+}
 
 
 def run(coro):
@@ -105,6 +119,48 @@ class PaidPreflight(unittest.TestCase):
     def test_p4_other_actions_pass(self):
         for payload in ({"action": "list_assemblies"}, {"action": "nope"}, "text", None):
             self.assertIsNone(run(build()._paid_preflight(payload)))
+            self.assertIsNone(run(build()._direct_paid_preflight(payload)))
+
+    def test_p5_no_quantity_is_refused_where_payment_cannot_come_back(self):
+        for name, (items, field) in NO_QUANTITY.items():
+            with self.subTest(name):
+                payload = {"action": "calculate_takeoff", "items": items, "options": {}}
+                before = deepcopy(payload)
+                engine = run(build().process(deepcopy(payload)))
+                early = run(build()._direct_paid_preflight(payload))
+                self.assertEqual(payload, before)
+                if engine["status"] == "error":                 # P1 covers it
+                    self.assertEqual(without_time(early), without_time(engine))
+                    continue
+                self.assertEqual(engine["data"]["takeoff_status"], "indeterminate")
+                self.assertEqual((early["status"], early["field"]), ("error", field))
+                self.assertEqual(early["indeterminate"], engine["data"]["indeterminate"])
+                for row in early["indeterminate"]:
+                    self.assertIn(row["reason"], early["message"])
+        message = run(build()._direct_paid_preflight(
+            {"action": "calculate_takeoff",
+             "items": NO_QUANTITY["missing dimension"][0]}))["message"]
+        self.assertIn("concrete_slab needs length, width, thickness", message)
+
+    def test_p5_same_refusals_and_one_quantity_passes(self):
+        for name, items in REFUSED.items():
+            with self.subTest(name):
+                payload = {"action": "calculate_takeoff", "items": items, "options": {}}
+                self.assertEqual(without_time(run(build()._direct_paid_preflight(payload))),
+                                 without_time(run(build()._paid_preflight(payload))))
+        short = NO_QUANTITY["missing dimension"][0]
+        for items in (ANSWERED["example"], [GOOD], [GOOD, *short], [*short, GOOD],
+                      ANSWERED["one unknown assembly"]):
+            self.assertIsNone(run(build()._direct_paid_preflight(
+                {"action": "calculate_takeoff", "items": items, "options": {}})))
+
+    def test_p5_long_requests_stay_short(self):
+        items = [{"id": f"{n}-" + "x" * 500, "assembly": "y" * 5000} for n in range(40)]
+        answer = run(build()._direct_paid_preflight(
+            {"action": "calculate_takeoff", "items": items}))
+        self.assertLess(len(answer["message"]), 2000)
+        self.assertIn("and 35 more", answer["message"])
+        self.assertEqual(len(answer["indeterminate"]), 40)
 
 
 if __name__ == "__main__":
