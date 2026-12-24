@@ -5,9 +5,10 @@ supported SmartScale/ProtoGen measurement payloads. The serving path uses
 Python stdlib, `Decimal`, and a bundled, source-linked material pack—no
 inference, paid API, network factor lookup, or guessed material factor.
 
-The v0.1.0 pack covers concrete, rebar grids, wall framing, sheathing,
+The v0.2.0 pack covers concrete, rebar grids, wall framing, sheathing,
 drywall, dimensional lumber, asphalt shingles, CMU, modular brick, a small
-AISC W/HSS set, excavation, aggregate base, and paint. Unsupported assemblies,
+AISC W/HSS set, excavation, aggregate base, and paint, plus finishes: tile,
+flooring, trim and cabinets. Unsupported assemblies,
 shapes, factors, or missing dimensions are explicitly `indeterminate` and
 excluded from rollups.
 
@@ -40,6 +41,20 @@ dimension's unit belongs to one system (all imperial or all SI), that system
 is used and the result says so (`geometry.unit_system_basis`
 `"dimension_units"`); mixed units still need it stated. The curl form and a full response are under
 [Worked example](#worked-example-copy-paste).
+
+## Finishes
+
+| Assembly | Send | You get |
+|---|---|---|
+| `tile` | area (or two sides), `tile_length`, `tile_width` | whole tiles; joints are ignored, so grout never lowers the count |
+| `flooring` | area (or two sides), optional `box_coverage` | square feet, and whole boxes when the coverage is given |
+| `trim` | `length`, or `room_length` and `room_width`; optional `opening_width`, `stock_length` | linear feet of baseboard, casing or crown, and whole pieces when the stock length is given |
+| `cabinets` | `length` of the run, optional `opening_width` for appliances | linear feet of run, not a count of cabinets |
+
+Tile, flooring and trim add 10 percent waste by default; cabinets add none.
+Tile size, box coverage and stock length are never assumed. Thinset, grout,
+underlayment, adhesive, cabinet sizes, fillers, hardware and countertops are
+not included. These defaults are Viridis planning values, not a standard.
 
 ## MCP
 
@@ -182,7 +197,7 @@ Real response (from this exact request; long fields truncated):
           "nist-sp811-unit-conversions",
           "... 1 more"
         ],
-        "material_pack_version": "2026.07.13-v0.1.0",
+        "material_pack_version": "2026.12.24-v0.2.0",
         "weight": {
           "net_lb": "30000.000",
           "density_lb_per_yd3": "4050"
@@ -229,9 +244,9 @@ Real response (from this exact request; long fields truncated):
       "conservation_basis": "unit-resolved; unlike units are never summed"
     },
     "material_pack": {
-      "version": "2026.07.13-v0.1.0",
-      "effective_as_of": "2026-07-13",
-      "sha256": "7d9ce8d96fd0999b721dd401550381e5e67104c2854f86caba46b957321272b6",
+      "version": "2026.12.24-v0.2.0",
+      "effective_as_of": "2026-12-24",
+      "sha256": "16add4467d30d0c3ea3b936ab74089e515d800e5377873d678a22977c675cb87",
       "sources_used": [
         {
           "id": "aci-ct25-normalweight-concrete",
@@ -255,12 +270,12 @@ Real response (from this exact request; long fields truncated):
     "lineage": {
       "producer": {
         "agent_id": "quantity-takeoff-agent",
-        "version": "0.1.0"
+        "version": "0.2.0"
       },
       "input_sha256": "930c5cf2c5af6f1745cdbd060fcf3468208467d9e51298dc18c8e2b9c16928b0",
       "material_pack": {
-        "version": "2026.07.13-v0.1.0",
-        "sha256": "7d9ce8d96fd0999b721dd401550381e5e67104c2854f86caba46b957321272b6"
+        "version": "2026.12.24-v0.2.0",
+        "sha256": "16add4467d30d0c3ea3b936ab74089e515d800e5377873d678a22977c675cb87"
       },
       "source_ids_used": [
         "aci-ct25-normalweight-concrete",
@@ -275,10 +290,10 @@ Real response (from this exact request; long fields truncated):
       "audit_binding": "audit_sha256"
     },
     "disclaimer": "Planning-grade deterministic quantity estimate only. Not a guaranteed material order, bid, professional-estimator certification, engineering design, or verifica ...",
-    "audit_sha256": "53e5be24ef893fcea890c62593dbec366d5f9f915e6d24c43822505b65f505ec",
+    "audit_sha256": "28f0776a3de3412449c198c6e966e29d36d2b88cd7f33dc50b28e527f2cfe21c",
     "notary_payload": {
-      "content_digest": "53e5be24ef893fcea890c62593dbec366d5f9f915e6d24c43822505b65f505ec",
-      "context": "quantity-takeoff:takeoff:qt-53e5be24ef893fcea890c625",
+      "content_digest": "28f0776a3de3412449c198c6e966e29d36d2b88cd7f33dc50b28e527f2cfe21c",
+      "context": "quantity-takeoff:takeoff:qt-28f0776a3de3412449c198c6",
       "digest_algorithm": "sha256"
     }
   }

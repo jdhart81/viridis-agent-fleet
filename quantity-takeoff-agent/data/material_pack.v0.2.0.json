@@ -1,7 +1,7 @@
 {
   "schema_version": "viridis.quantity-takeoff.material-pack.v1",
-  "pack_version": "2026.07.13-v0.1.0",
-  "effective_as_of": "2026-07-13",
+  "pack_version": "2026.12.24-v0.2.0",
+  "effective_as_of": "2026-12-24",
   "unit_conversions_source_id": "nist-sp811-unit-conversions",
   "disclaimer": "Planning-grade deterministic quantity estimate only. Not a guaranteed material order, bid, professional-estimator certification, engineering design, or verification of field conditions, drawing completeness, constructability, code compliance, or supplier packaging. Bundled waste factors are industry-typical planning defaults; confirm project-specific waste, laps, cuts, openings, accessories, minimum orders, and conditions before procurement.",
   "unit_conversions": {
@@ -153,6 +153,15 @@
       "date": "2026-07-13",
       "url": "https://github.com/jdhart81/viridis-agent-fleet/blob/main/docs/deployment/SOL_TASK_quantity-takeoff_build.md",
       "note": "Planning defaults compiled for deterministic MVP behavior. Confirm project, manufacturer, supplier, specification, lap, cut, accessory, compaction, and minimum-order requirements before procurement."
+    },
+    {
+      "id": "viridis-builder-spec-finishes-v0.2.0",
+      "authority": "Non-authoritative Viridis builder-spec pin",
+      "title": "Tile, flooring, trim and cabinet planning rules, waste defaults and purchase increments",
+      "publisher": "Viridis",
+      "date": "2026-12-24",
+      "url": "https://github.com/jdhart81/viridis-agent-fleet/blob/main/quantity-takeoff-agent/README.md",
+      "note": "Planning defaults. Confirm layout, product, packaging, cuts and accessories before procurement."
     }
   ],
   "waste_factors": {
@@ -168,7 +177,13 @@
     "structural_steel": {"percent": "2", "source_id": "viridis-builder-spec-material-pack-v0.1.0", "note": "Planning allowance; connections, plates, bolts, drops, and mill minimums excluded."},
     "excavated_earth": {"percent": "0", "source_id": "viridis-builder-spec-material-pack-v0.1.0", "note": "Geometric bank volume only; no shrink, swell, or over-excavation."},
     "aggregate_base": {"percent": "5", "source_id": "viridis-builder-spec-material-pack-v0.1.0", "note": "Planning allowance; compaction, moisture, and supplier density govern."},
-    "paint": {"percent": "10", "source_id": "viridis-builder-spec-material-pack-v0.1.0", "note": "Planning allowance; substrate, application, color, and product govern."}
+    "paint": {"percent": "10", "source_id": "viridis-builder-spec-material-pack-v0.1.0", "note": "Planning allowance; substrate, application, color, and product govern."},
+    "tile": {"percent": "10", "source_id": "viridis-builder-spec-finishes-v0.2.0", "note": "Planning allowance for cuts and breakage; diagonal or patterned layouts need more. Joints are ignored, so the count is not lowered for grout width."},
+    "flooring": {"percent": "10", "source_id": "viridis-builder-spec-finishes-v0.2.0", "note": "Planning allowance for cuts; layout, pattern, and manufacturer guidance govern."},
+    "flooring_boxes": {"percent": "10", "source_id": "viridis-builder-spec-finishes-v0.2.0", "note": "Planning allowance for cuts; layout, pattern, and manufacturer guidance govern."},
+    "trim": {"percent": "10", "source_id": "viridis-builder-spec-finishes-v0.2.0", "note": "Planning allowance for miters and cuts; stock length and splice policy govern."},
+    "trim_pieces": {"percent": "10", "source_id": "viridis-builder-spec-finishes-v0.2.0", "note": "Planning allowance for miters and cuts; stock length and splice policy govern."},
+    "cabinets": {"percent": "0", "source_id": "viridis-builder-spec-finishes-v0.2.0", "note": "Measured run only; cabinet sizes, corner units, fillers, end panels, and hardware need a layout."}
   },
   "purchase_increments": {
     "ready_mix_concrete": {"quantity": "0.01", "unit": "yd3", "source_id": "viridis-builder-spec-material-pack-v0.1.0"},
@@ -183,7 +198,13 @@
     "structural_steel": {"quantity": "0.01", "unit": "short_ton", "source_id": "viridis-builder-spec-material-pack-v0.1.0"},
     "excavated_earth": {"quantity": "0.01", "unit": "yd3", "source_id": "viridis-builder-spec-material-pack-v0.1.0"},
     "aggregate_base": {"quantity": "0.01", "unit": "short_ton", "source_id": "viridis-builder-spec-material-pack-v0.1.0"},
-    "paint": {"quantity": "1", "unit": "gallon", "source_id": "viridis-builder-spec-material-pack-v0.1.0"}
+    "paint": {"quantity": "1", "unit": "gallon", "source_id": "viridis-builder-spec-material-pack-v0.1.0"},
+    "tile": {"quantity": "1", "unit": "tile", "source_id": "viridis-builder-spec-finishes-v0.2.0", "note": "Whole tiles; confirm box quantity and order one dye lot."},
+    "flooring": {"quantity": "1", "unit": "ft2", "source_id": "viridis-builder-spec-finishes-v0.2.0", "note": "Whole square feet; send box_coverage to get whole boxes."},
+    "flooring_boxes": {"quantity": "1", "unit": "box", "source_id": "viridis-builder-spec-finishes-v0.2.0", "note": "Whole boxes at the coverage the caller gave."},
+    "trim": {"quantity": "1", "unit": "lf", "source_id": "viridis-builder-spec-finishes-v0.2.0", "note": "Whole linear feet; send stock_length to get whole pieces."},
+    "trim_pieces": {"quantity": "1", "unit": "piece", "source_id": "viridis-builder-spec-finishes-v0.2.0", "note": "Whole stock pieces at the length the caller gave."},
+    "cabinets": {"quantity": "0.01", "unit": "lf", "source_id": "viridis-builder-spec-finishes-v0.2.0", "note": "Linear feet of run, not a count of cabinets."}
   },
   "constants": {
     "concrete_density_lb_per_yd3": {"value": "4050", "source_id": "aci-ct25-normalweight-concrete"},
@@ -201,6 +222,7 @@
     "board_foot_divisor": {"value": "12", "source_id": "viridis-builder-spec-material-pack-v0.1.0", "note": "Bundled board-foot formula divisor."},
     "circular_area_divisor": {"value": "4", "source_id": "viridis-builder-spec-material-pack-v0.1.0"},
     "percent_denominator": {"value": "100", "source_id": "viridis-builder-spec-material-pack-v0.1.0"},
+    "room_perimeter_multiplier": {"value": "2", "source_id": "viridis-builder-spec-finishes-v0.2.0", "note": "Rectangular room: two lengths and two widths."},
     "bar_grid_endpoint_addition": {"value": "1", "source_id": "viridis-builder-spec-material-pack-v0.1.0"},
     "wall_end_stud": {"value": "1", "source_id": "viridis-builder-spec-material-pack-v0.1.0"},
     "corner_extra_studs": {"value": "2", "source_id": "viridis-builder-spec-material-pack-v0.1.0"},
@@ -258,6 +280,10 @@
     "structural_steel": {"trade": "structural_steel", "required_dimensions": ["shape", "length"], "optional_dimensions": ["pieces"], "material": "structural_steel", "formula": "shape_lb_per_ft * length_ft * pieces / lb_per_short_ton", "default_waste_percent": "2", "source_ids": ["aisc-shapes-v16", "viridis-builder-spec-material-pack-v0.1.0"]},
     "excavation": {"trade": "sitework", "required_dimensions": ["length", "width", "depth"], "material": "excavated_earth", "formula": "length_ft * width_ft * depth_ft / ft3_per_yd3", "default_waste_percent": "0", "source_ids": ["nist-sp811-unit-conversions", "viridis-builder-spec-material-pack-v0.1.0"]},
     "aggregate_base": {"trade": "sitework", "required_dimensions": ["length", "width", "depth"], "material": "aggregate_base", "formula": "length_ft * width_ft * depth_ft / ft3_per_yd3 * density_short_ton_per_yd3", "default_waste_percent": "5", "source_ids": ["astm-c29-c29m-23", "viridis-builder-spec-material-pack-v0.1.0"]},
-    "paint": {"trade": "finishes", "required_dimensions": ["area", "coats"], "material": "paint", "formula": "area_ft2 / coverage_ft2_per_gallon * coats", "default_waste_percent": "10", "source_ids": ["sherwin-williams-paint-coverage-faq", "viridis-builder-spec-material-pack-v0.1.0"]}
+    "paint": {"trade": "finishes", "required_dimensions": ["area", "coats"], "material": "paint", "formula": "area_ft2 / coverage_ft2_per_gallon * coats", "default_waste_percent": "10", "source_ids": ["sherwin-williams-paint-coverage-faq", "viridis-builder-spec-material-pack-v0.1.0"]},
+    "tile": {"trade": "finishes", "required_dimensions": ["area OR length and width OR length and height", "tile_length", "tile_width"], "material": "tile", "formula": "area_ft2 / (tile_length_ft * tile_width_ft)", "default_waste_percent": "10", "source_ids": ["viridis-builder-spec-finishes-v0.2.0"]},
+    "flooring": {"trade": "finishes", "required_dimensions": ["area OR length and width"], "optional_dimensions": ["box_coverage"], "materials": ["flooring", "flooring_boxes"], "formula": "area_ft2; boxes when box_coverage is given: area_ft2 / box_coverage_ft2", "default_waste_percent": "10", "source_ids": ["viridis-builder-spec-finishes-v0.2.0"]},
+    "trim": {"trade": "finishes", "required_dimensions": ["length OR room_length and room_width"], "optional_dimensions": ["opening_width", "stock_length"], "materials": ["trim", "trim_pieces"], "formula": "length_ft - opening_width_ft, where a room's length_ft is room_perimeter_multiplier * (room_length_ft + room_width_ft); pieces when stock_length is given: net_lf / stock_length_ft", "default_waste_percent": "10", "source_ids": ["viridis-builder-spec-finishes-v0.2.0"]},
+    "cabinets": {"trade": "cabinetry", "required_dimensions": ["length"], "optional_dimensions": ["opening_width"], "material": "cabinets", "formula": "length_ft - opening_width_ft", "default_waste_percent": "0", "source_ids": ["viridis-builder-spec-finishes-v0.2.0"]}
   }
 }
