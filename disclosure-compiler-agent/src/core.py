@@ -12,6 +12,13 @@ DC9  A scope nobody supplied is a gap, never a reported zero. The ledger totals
      every scope, so a scope with no activity reads "0.000000"; that is filled
      only when the inventory holds a calculated line in that scope. A true zero
      is stated by supplying an activity with quantity 0.
+HB1  A ghg_result with no audit_sha256 is not a ghg-ledger result: it is refused
+     first, before its values are read, with a message that says so and how to
+     get one (or to leave ghg_result out for a draft with emission gaps).
+HB2  Every refusal of ghg_result.audit_sha256 carries next_calls: the
+     ghg-ledger calculate_inventory call that produces a citable result.
+HB3  A result whose audit_sha256 fails verification is still refused as
+     before; the message adds that it must be passed unchanged.
 """
 
 from __future__ import annotations
@@ -140,6 +147,15 @@ NEXT_CALLS = [{
     },
     "replace_before_sending": ["activities"],
 }]
+
+
+HAND_BUILT_GHG_MESSAGE = (                                            # HB1
+    "ghg_result has no audit_sha256, so it is not a ghg-ledger "
+    "calculate_inventory result and its emission figures cannot be cited. "
+    "Call ghg-ledger calculate_inventory with your activity data (see "
+    "next_calls) and pass that answer's data object unchanged as ghg_result, "
+    "or leave ghg_result out to get a draft that lists the emission "
+    "datapoints as gaps.")
 
 
 @dataclass
@@ -384,6 +400,8 @@ class DisclosureCompilerCore:
         if (isinstance(input_data, dict) and input_data.get("action") == "compile_disclosure"
                 and isinstance(response, dict) and response.get("status") != "ok"):
             response = {**response, "first_call_help": deepcopy(FIRST_CALL_HELP)}
+            if response.get("field") == "ghg_result.audit_sha256":    # HB2
+                response["next_calls"] = deepcopy(NEXT_CALLS)
         elif (isinstance(input_data, dict) and input_data.get("action") == "compile_disclosure"
                 and isinstance(response, dict) and response.get("status") == "ok"
                 and input_data.get("ghg_result") is None
@@ -540,7 +558,10 @@ class DisclosureCompilerCore:
         if (not verification.get("valid") or
                 not verification.get("factor_pack_current")):
             raise GHGVerificationError(
-                "GHG result failed audit verification or uses a stale factor pack",
+                "GHG result failed audit verification or uses a stale factor "
+                "pack; pass the data object of a current ghg-ledger "
+                "calculate_inventory answer unchanged (retyping, rounding or "
+                "editing any value breaks its audit_sha256)",            # HB3
                 "ghg_result.audit_sha256", ghg_result.get("audit_sha256"),
                 "valid current ghg-ledger result")
         expected = PACK["ghg_verifier"]
@@ -573,6 +594,10 @@ class DisclosureCompilerCore:
                 "one of: " + ", ".join(sorted(PACK["frameworks"])))
         _validate_json_values(company_facts, "company_facts")
         _validate_json_values(options, "options")
+        if isinstance(ghg_result, dict) and "audit_sha256" not in ghg_result:
+            raise GHGVerificationError(                                # HB1
+                HAND_BUILT_GHG_MESSAGE, "ghg_result.audit_sha256", None,
+                "the data object of a ghg-ledger calculate_inventory answer")
         if ghg_result is not None:
             _validate_json_values(ghg_result, "ghg_result")
         applicability = self._normalize_applicability(framework, options)
