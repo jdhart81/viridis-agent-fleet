@@ -76,7 +76,7 @@ def test_radar_schema_names_jurisdictions_and_sectors():
 
 
 def test_takeoff_schema_describes_an_item_and_accepts_one_item_or_a_string():
-    pack = json.loads((FLEET / "quantity-takeoff-agent/data/material_pack.v0.1.0.json").read_text())
+    pack = json.loads((FLEET / "quantity-takeoff-agent/data/material_pack.v0.2.0.json").read_text())
     item = {"id": "slab-1", "assembly": "concrete_slab", "unit_system": "imperial",
             "dimensions": {"length": {"value": "20", "unit": "ft"},
                            "width": {"value": "30", "unit": "ft"},

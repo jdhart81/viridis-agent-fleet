@@ -309,8 +309,8 @@ class QuantityTakeoffInvariants(unittest.TestCase):
         self.assertEqual(assembly["status"], "ok")
         pack = call(self.core, {"action": "get_material_pack"})
         self.assertEqual(pack["data"]["sha256"], MATERIAL_PACK_SHA256)
-        self.assertEqual(self.core.describe()["version"], "0.1.0")
-        self.assertEqual(asyncio.run(self.core.health())["version"], "0.1.0")
+        self.assertEqual(self.core.describe()["version"], "0.2.0")
+        self.assertEqual(asyncio.run(self.core.health())["version"], "0.2.0")
 
 
 if __name__ == "__main__":

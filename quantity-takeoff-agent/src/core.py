@@ -24,6 +24,11 @@ QT12 An item that states no unit_system anywhere takes it from its own
 QT14 A size with one comma that fits two readings ("1,200 m": 1200 m or 1.2 m)
      is refused with a question that names both and no example of either, so
      a reading is never picked for the caller.
+QT15 Finishes (tile, flooring, trim, cabinets) use only sizes the caller
+     gives: tile size, box coverage and stock length are never assumed. Tile
+     joints are ignored, so a count is never lowered for grout. Cabinets are
+     linear feet of run, never a count of cabinets. Openings wider than the
+     run are refused.
 """
 
 from __future__ import annotations
@@ -40,8 +45,8 @@ from pathlib import Path
 from typing import Any, Optional
 
 
-VERSION = "0.1.0"
-DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "material_pack.v0.1.0.json"
+VERSION = "0.2.0"
+DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "material_pack.v0.2.0.json"
 _RAW_PACK = DATA_PATH.read_bytes()
 PACK = json.loads(_RAW_PACK)
 MATERIAL_PACK_SHA256 = hashlib.sha256(_RAW_PACK).hexdigest()
@@ -1306,6 +1311,95 @@ class QuantityTakeoffCore:
             formula=definition["formula"], operands=operands,
             source_ids=set(definition["source_ids"]) | {coverage["source_id"]}, ctx=ctx)]
 
+    def _finish_line(self, item: dict, ctx: dict, item_id: str, assembly: str,
+                     material: str, unit: str, net: Decimal, operands: dict,
+                     suffix: Optional[str] = None) -> dict:
+        definition = PACK["assemblies"][assembly]
+        sources = set(definition["source_ids"])
+        if "room_perimeter_multiplier" in operands:
+            sources.add(PACK["constants"]["room_perimeter_multiplier"]["source_id"])
+        return self._line(
+            item=item, item_id=item_id, assembly=assembly, trade=definition["trade"],
+            material=material, unit=unit, net=net, formula=definition["formula"],
+            operands=operands, source_ids=sources, ctx=ctx, suffix=suffix)
+
+    @staticmethod
+    def _given(ctx: dict, name: str) -> bool:
+        return ctx["dimensions"].get(name) not in (None, "")
+
+    def _less_openings(self, ctx: dict, run: Decimal, operands: dict) -> Decimal:
+        """QT15: take door or appliance openings off a run, never below zero."""
+        if not self._given(ctx, "opening_width"):
+            return run
+        opening = self._dim(ctx, "opening_width", "ft", "length_ft")
+        if opening >= run:
+            raise ValidationError("'opening_width' must be less than the run it is taken from",
+                                  "opening_width", _plain(opening), f"< {_plain(run)} ft")
+        operands["opening_width_ft"] = _plain(opening)
+        return run - opening
+
+    def _tile(self, item: dict, ctx: dict, item_id: str) -> list[dict]:
+        area, operands = self._area(ctx)
+        length = self._dim(ctx, "tile_length", "ft", "length_ft")
+        width = self._dim(ctx, "tile_width", "ft", "length_ft")
+        net = area / (length * width)
+        operands = {**operands, "tile_length_ft": _plain(length),
+                    "tile_width_ft": _plain(width),
+                    "tile_area_ft2": _plain(length * width),
+                    "joints": "ignored", "net_tiles": _plain(net)}
+        return [self._finish_line(item, ctx, item_id, "tile", "tile", "tile", net, operands)]
+
+    def _flooring(self, item: dict, ctx: dict, item_id: str) -> list[dict]:
+        area, operands = self._area(ctx)
+        lines = [self._finish_line(item, ctx, item_id, "flooring", "flooring", "ft2",
+                                   area, dict(operands), "area")]
+        if self._given(ctx, "box_coverage"):
+            coverage = self._dim(ctx, "box_coverage", "ft2", "area_ft2")
+            net = area / coverage
+            lines.append(self._finish_line(
+                item, ctx, item_id, "flooring", "flooring_boxes", "box", net,
+                {**operands, "box_coverage_ft2": _plain(coverage),
+                 "net_boxes": _plain(net)}, "boxes"))
+        return lines
+
+    def _trim(self, item: dict, ctx: dict, item_id: str) -> list[dict]:
+        room = [self._given(ctx, name) for name in ("room_length", "room_width")]
+        if self._given(ctx, "length") and any(room):
+            raise ValidationError("send either 'length' or the room's two sides, not both",
+                                  "length", ctx["dimensions"]["length"],
+                                  "length OR room_length and room_width")
+        if any(room):
+            a = self._dim(ctx, "room_length", "ft", "length_ft")
+            b = self._dim(ctx, "room_width", "ft", "length_ft")
+            multiplier = Decimal(PACK["constants"]["room_perimeter_multiplier"]["value"])
+            run = multiplier * (a + b)
+            operands = {"room_length_ft": _plain(a), "room_width_ft": _plain(b),
+                        "room_perimeter_multiplier": _plain(multiplier),
+                        "length_ft": _plain(run), "length_basis": "room_perimeter"}
+        else:
+            run = self._dim(ctx, "length", "ft", "length_ft")
+            operands = {"length_ft": _plain(run), "length_basis": "supplied_length"}
+        net = self._less_openings(ctx, run, operands)
+        operands["net_lf"] = _plain(net)
+        lines = [self._finish_line(item, ctx, item_id, "trim", "trim", "lf", net,
+                                   dict(operands), "length")]
+        if self._given(ctx, "stock_length"):
+            stock = self._dim(ctx, "stock_length", "ft", "length_ft")
+            pieces = net / stock
+            lines.append(self._finish_line(
+                item, ctx, item_id, "trim", "trim_pieces", "piece", pieces,
+                {**operands, "stock_length_ft": _plain(stock),
+                 "net_pieces": _plain(pieces)}, "pieces"))
+        return lines
+
+    def _cabinets(self, item: dict, ctx: dict, item_id: str) -> list[dict]:
+        run = self._dim(ctx, "length", "ft", "length_ft")
+        operands = {"length_ft": _plain(run)}
+        net = self._less_openings(ctx, run, operands)
+        operands["net_lf"] = _plain(net)
+        return [self._finish_line(item, ctx, item_id, "cabinets", "cabinets", "lf",
+                                  net, operands)]
+
     def _calculate_item(self, item: dict, options: dict, index: int) -> list[dict]:
         assembly = str(item.get("assembly", ""))
         if not assembly:
@@ -1333,6 +1427,14 @@ class QuantityTakeoffCore:
             return self._sitework(item, ctx, assembly, item_id)
         if assembly == "paint":
             return self._paint(item, ctx, item_id)
+        if assembly == "tile":
+            return self._tile(item, ctx, item_id)
+        if assembly == "flooring":
+            return self._flooring(item, ctx, item_id)
+        if assembly == "trim":
+            return self._trim(item, ctx, item_id)
+        if assembly == "cabinets":
+            return self._cabinets(item, ctx, item_id)
         raise IndeterminateError(f"assembly not implemented in pack {PACK['pack_version']}: {assembly}",
                                  "assembly", assembly)
 
