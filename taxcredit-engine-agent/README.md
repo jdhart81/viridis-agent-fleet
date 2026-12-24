@@ -22,7 +22,8 @@ investment advice. 45V requires a caller-supplied, externally verified
 - 45Q asks whether the taxpayer is a specified foreign or foreign-influenced entity
   (no credit for tax years beginning after 2025-07-04, Notice 2026-50).
 - 48E takes tax years 2025 to 2033 and applies the flat 30% rate to fuel cells that
-  begin construction after 2025. The credit belongs to the in-service tax year.
+  begin construction after 2025. It says when the tax year given is not the
+  year the property goes into service.
 - `get_rule_pack` lists every fact a credit needs and what it means.
 
 Not modeled: 45Y energy community and domestic content increases, 45Q legacy

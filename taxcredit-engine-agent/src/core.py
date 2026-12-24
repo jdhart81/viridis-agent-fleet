@@ -14,8 +14,9 @@ TC7  Every result is content-addressed and independently verifiable.
 TC8  Bad input never escapes process(); version/health/describe agree.
 TC9  Every calculation carries the versioned official-source rule pack.
 TC10 The foreign-entity bar applies to 45Q as well as 45Y, 48E and 45X.
-TC11 A credit is not eligible for a tax year that ends before the project is in
-     service; 48E belongs to the tax year the property is placed in service.
+TC11 45Q and 45Y are not eligible for a tax year that ends before the project is
+     in service. 48E is a one-time credit, so it is still calculated, and the
+     answer says when the tax year given is not the in-service year.
 TC12 48E fuel cells that begin construction after 2025 get the flat statutory
      rate: no bonuses, no zero-emissions test.
 TC13 get_rule_pack lists every fact a calculation asks for, from the same
@@ -699,10 +700,7 @@ class TaxCreditEngineCore:
         self._flag(flags, f"{credit}-PLACED", placed >= date(2025, 1, 1),
                    "qualified facility/property placed in service after 2024")
         year_end = self._after_tax_year(tax_year_begin)
-        if credit == "48E":                                              # TC11
-            self._flag(flags, "48E-IN-SERVICE", tax_year_begin <= placed < year_end,
-                       "property is placed in service during this tax year")
-        else:
+        if credit == "45Y":                                              # TC11
             self._flag(flags, "45Y-IN-SERVICE", placed < year_end,
                        "facility is in service by the end of the tax year")
         entity_restriction_applies = tax_year_begin > date(2025, 7, 4)
@@ -720,7 +718,8 @@ class TaxCreditEngineCore:
         context = {"year": year, "placed": placed, "construction": construction,
                    "tax_year_begin": tax_year_begin,
                    "emissions": emissions, "capacity": capacity, "pwa": pwa,
-                   "flags": flags, "bond": bond, "fuel_cell": fuel_cell}
+                   "flags": flags, "bond": bond, "fuel_cell": fuel_cell,
+                   "in_tax_year": tax_year_begin <= placed < year_end}
         return None, context
 
     def _calculate_45y(self, facts: dict) -> dict:
@@ -820,6 +819,10 @@ class TaxCreditEngineCore:
             assumptions.append(
                 "Fuel cells that begin construction after 2025 use the flat 30% rate in "
                 "section 48E(j); bonus percentages do not apply.")
+        if not c["in_tax_year"]:                                         # TC11
+            assumptions.append(
+                f"The property is placed in service on {c['placed'].isoformat()}, outside the "
+                "tax year given. The credit belongs to the tax year that includes that date.")
         if c["year"] > 2026:
             assumptions.append("A future tax year is calculated under the law in this rule "
                                "pack; Congress or Treasury may change it.")

@@ -55,10 +55,13 @@ class December2026(unittest.TestCase):
         self.assertEqual(failed(calc("45Y", y)), {"45Y-IN-SERVICE"})
         for day in ("2027-01-01", "2025-12-31"):
             e = electricity(**INVEST, placed_in_service_date=day)
-            self.assertEqual(failed(calc("48E", e)), {"48E-IN-SERVICE"})
+            data = calc("48E", e)
+            self.assertEqual(data["credit_amount_usd"], "300000.00")
+            self.assertTrue(any(day in a and "outside" in a for a in data["assumptions"]))
+        self.assertEqual(calc("48E", electricity(**INVEST))["assumptions"], [])
         leap = electricity(**INVEST, tax_year=2028, tax_year_begin_date="2028-02-29",
                            placed_in_service_date="2029-02-28")
-        self.assertEqual(calc("48E", leap)["calculation_status"], "eligible")
+        self.assertFalse(any("outside" in a for a in calc("48E", leap)["assumptions"]))
 
     def test_48e_future_years_and_wind_solar_end(self):
         def project(tech, start, placed, year):
