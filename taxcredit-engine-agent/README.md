@@ -16,6 +16,19 @@ This is a scenario estimator, not tax, legal, filing, lifecycle-analysis, or
 investment advice. 45V requires a caller-supplied, externally verified
 45VH2-GREET intensity and evidence digest; the engine does not run GREET.
 
+## Rules as of 2026-12-24 (0.2.0)
+
+- 45Y uses the 2026 amounts the IRS published in Notice 2026-47.
+- 45Q asks whether the taxpayer is a specified foreign or foreign-influenced entity
+  (no credit for tax years beginning after 2025-07-04, Notice 2026-50).
+- 48E takes tax years 2025 to 2033 and applies the flat 30% rate to fuel cells that
+  begin construction after 2025. The credit belongs to the in-service tax year.
+- `get_rule_pack` lists every fact a credit needs and what it means.
+
+Not modeled: 45Y energy community and domestic content increases, 45Q legacy
+equipment (in service before 2023), and 45Q, 45V and 45Y amounts for 2027, which
+the IRS has not published.
+
 ## MCP
 
 ```bash
@@ -98,9 +111,9 @@ Real response (from this exact request; long fields truncated):
       }
     ],
     "rule_pack": {
-      "version": "2026.07.12-v0.1.0",
-      "effective_as_of": "2026-07-12",
-      "sha256": "d842c8d8675b6e1808d99427e28be25f3b9171c2ce9fc2d6eee26f275e809850",
+      "version": "2026.12.24-v0.2.0",
+      "effective_as_of": "2026-12-24",
+      "sha256": "c2584c0e9f46c3b59e01d35062247b29cb090261fb911ed1683e148bd64b2258",
       "sources": [
         {
           "id": "irc-45v",
@@ -123,9 +136,9 @@ Real response (from this exact request; long fields truncated):
     },
     "input_sha256": "99c4a5b5566c43f76d10db444ffd5a5b77b95f90f1d275e328bf7b915e70d0be",
     "disclaimer": "Deterministic scenario estimate only. Not filing, legal, tax, accounting, engineering, lifecycle-analysis, or investment advice. Confirm facts, elections, recap ...",
-    "audit_sha256": "5a7e9e4ad3312b65f062e28be06c1b678b514ef5c7b861a08d6f6cc015a9fe23",
+    "audit_sha256": "b938af44859424f9be295f9dd819715b1a648aa1dd63f88322aaecb80ef532ef",
     "notary_payload": {
-      "content_digest": "5a7e9e4ad3312b65f062e28be06c1b678b514ef5c7b861a08d6f6cc015a9fe23",
+      "content_digest": "b938af44859424f9be295f9dd819715b1a648aa1dd63f88322aaecb80ef532ef",
       "context": "taxcredit-engine:45V:2026",
       "digest_algorithm": "sha256"
     }
