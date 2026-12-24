@@ -1,5 +1,5 @@
 name: "taxcredit-engine-agent"
-version: "0.1.0"
+version: "0.2.0"
 description: "Deterministic auditable US clean-energy tax-credit scenario engine"
 pillar: "revenue"
 status: "mvp"
@@ -16,8 +16,8 @@ capabilities:
   inputs: ["45Q project facts", "verified 45V GREET result", "45Y/48E facility facts", "45X component facts"]
   outputs: ["credit scenario", "eligibility flags", "formula audit trail", "content digest"]
 reference_data:
-  path: "data/rule_packs.v0.1.0.json"
-  effective_as_of: "2026-07-12"
+  path: "data/rule_packs.v0.2.0.json"
+  effective_as_of: "2026-12-24"
 thesis_connection: |
   Monetizes deterministic, auditable intelligence about the energy
   transition's fiscal machinery (45Q/45V/45Y/48E/45X): every scenario is
