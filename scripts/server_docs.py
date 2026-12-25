@@ -270,6 +270,16 @@ CHATGPT_APPS = {
 }
 
 
+# Servers whose charging differs from the shared text (SD5).
+PRICING_TEXT = {
+    "habitat": "Both tools are free, up to a daily limit. There is no paid tool here.",
+    "takeoff-desk": ("Only `read_plan_set` is paid; every other tool is free. The price is stated in its "
+                     "`payment_required` answer before anything is charged. A plan read that is refused, "
+                     "fails or times out is not charged. Plan reading needs a vector PDF, and the reader has "
+                     "not been scored against a hand takeoff, so check the order before buying."),
+}
+
+
 def render(entry: dict, record: dict, catalog: dict, captured_at: str) -> str:
     tools = record["tools"]
     prices = _prices(catalog, entry["mount"])
@@ -337,6 +347,7 @@ def render(entry: dict, record: dict, catalog: dict, captured_at: str) -> str:
                                         indent=2, ensure_ascii=False), "```", "",
                   "Response (shortened):", "", "```json", *response, "```", ""]
     lines += ["## Pricing and authentication", "",
+              PRICING_TEXT.get(entry["mount"]) or
               "Read-only and verification tools are free. Paid tools include 10 free calls per "
               "caller per UTC day (up to 100 per month) over MCP; after that a call returns "
               "`payment_required` with the exact price and ways to pay, card first (credit "

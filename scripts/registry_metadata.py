@@ -12,7 +12,8 @@ assets/listing-logos tiles.
 
 RM1 Every entry in PUBLISH has an icon (PNG, 400x400, served from this repo
     on GitHub), a title of at most 100 characters, and a websiteUrl pointing
-    at its docs page (docs/servers/<name>.md).
+    at its docs page (docs/servers/<name>.md) or, for the tools in WEBSITES,
+    at the section about it on viridisconservation.com/plugins.
 RM2 The listing version is the hosted release: the agent's open-core release
     with the patch number raised by one (0.2.0 -> 0.2.1). The open-core
     release it builds on is recorded under _meta publisher-provided
@@ -35,6 +36,11 @@ RM8 A SELF_VERSIONED server's listing version is its agent.yaml release
 RM7 deploy/mcp-publish holds an older copy of the same registry names; a
     managed entry's copy there is kept identical, so no manifest in the
     repository disagrees with the version the server reports.
+RM9 A listing whose words change without a new agent release gets a REVISION:
+    the patch number rises by that many more, so the registry takes the new
+    text. Reset it to zero when the agent itself is released.
+RM10 A HOSTED_ONLY server has no agent folder here; its listing version is the
+    release its endpoint reports.
 """
 from __future__ import annotations
 
@@ -60,6 +66,20 @@ HOLD = {
 # Servers that run outside the hosted gateway and report their own release as
 # serverInfo.version: the listing version is the release in agent.yaml (RM8).
 SELF_VERSIONED = {"agent-market-network"}
+# RM10: servers with no agent folder in this repository -> the release served.
+HOSTED_ONLY = {"habitat-connectivity": "1.0.0"}
+# RM9: listing text revised since the last agent release.
+REVISION = {"disclosure-compiler": 1, "ghg-ledger": 1, "regulatory-radar": 1}
+# Longer listing titles in the words people search for. The icon keeps the
+# short title from SERVERS.
+TITLES = {
+    "disclosure-compiler": "Disclosure Compiler: Climate Report Drafts",
+    "ghg-ledger": "GHG Ledger: Carbon Footprint Calculator",
+    "habitat-connectivity": "Habitat Connectivity: Wildlife Corridor Check",
+    "quantity-takeoff": "Quantity Takeoff: Construction Material Calculator",
+    "regulatory-radar": "Regulatory Radar: Climate Rules and Deadlines",
+    "taxcredit-engine": "Tax Credit Engine: Clean Energy Credit Estimates",
+}
 
 # short name -> (title, glyph on the tile, existing logo file or None)
 SERVERS = {
@@ -82,6 +102,7 @@ SERVERS = {
     "eco-funding": ("Eco Funding", "ROI", None),
     "ghg-ledger": ("GHG Ledger", None, "viridis-ghg-ledger-400.png"),
     "green-router": ("Green Router", "gCO₂", None),
+    "habitat-connectivity": ("Habitat Connectivity", "ECA", None),
     "maxwell-defense": ("Maxwell Defense", "ΔS", None),
     "narrative-engine": ("Narrative Engine", "¶", None),
     "neurogenesis": ("Neurogenesis", "Ψ", None),
@@ -111,6 +132,12 @@ DESCRIPTIONS = {
     "agent-surety": "Bonds behind agent promises: wronged parties are paid only on an arbitration ruling.",
     "agent-trust-oracle": "Decay-weighted agent reputation and tamper-evident trust attestations.",
     "agent-verified-relay": "Wraps any MCP server with tamper-evident delivery receipts, metered fees and disputes.",
+    "disclosure-compiler": "Draft a climate report for California SB 253, ESRS E1 or IFRS S2 from your own data, with citations.",
+    "ghg-ledger": "Carbon footprint from your own activity data: Scope 1, 2 and 3 emissions, every factor sourced.",
+    "habitat-connectivity": "How connected are your woods? Measure habitat patches and see where a corridor helps most. Free.",
+    "quantity-takeoff": "How much material to buy: concrete, framing, drywall, tile, trim, paint. Math and waste shown.",
+    "regulatory-radar": "Climate disclosure rules and deadlines: California SB 253 and SB 261, EU CSRD, ISSB, with sources.",
+    "taxcredit-engine": "Estimate US clean energy tax credits: 45Q, 45V, 45X, 45Y and 48E, with the rules cited.",
     "green-router": "Free energy and carbon footprint quotes for agent compute, and greener backend ranking.",
     "narrative-engine": "Turns ecological and agent data into audience-tailored grant, investor and policy narratives.",
     "neurogenesis": "Developmental agents: create an agent from a digital genome, then evolve it by evaluation.",
@@ -118,6 +145,18 @@ DESCRIPTIONS = {
     "smartscale": "Deterministic CR80 card pixel-geometry scaler for caller-supplied card and object geometry.",
     "viridisos": "ViridisOS: theorem-backed conservation certification and the fleet's trust root.",
     "wavefunction-search": "Post a goal before you know who can do it: agents sense open work and earn scoped trust.",
+}
+
+# Buyer listings link to the plain-language page for that tool; the rest link
+# to their docs page here. Every one of them still has a docs page (SD1).
+SITE = "https://viridisconservation.com/plugins#plugin-"
+WEBSITES = {
+    "disclosure-compiler": SITE + "disclosure-compiler",
+    "ghg-ledger": SITE + "ghg-ledger",
+    "habitat-connectivity": SITE + "habitat-connectivity",
+    "quantity-takeoff": SITE + "quantity-takeoff",
+    "regulatory-radar": SITE + "regulatory-radar",
+    "taxcredit-engine": SITE + "tax-credit-engine",
 }
 
 FONT_BOLD = "/usr/share/fonts/opentype/inter/Inter-Bold.otf"
@@ -238,27 +277,30 @@ def agent_release(entry: dict) -> str:
     return match.group(1)
 
 
-def hosted_version(release: str) -> str:
+def hosted_version(release: str, revision: int = 0) -> str:
     major, minor, patch = _semver(release)
-    return f"{major}.{minor}.{patch + 1}"
+    return f"{major}.{minor}.{patch + 1 + revision}"
 
 
 def wanted(entry: dict) -> dict:
     data = dict(entry["data"])
     short = entry["short"]
     title, _, _ = SERVERS[short]
-    data["title"] = title
+    data["title"] = TITLES.get(short, title)
     if short in DESCRIPTIONS:                                           # RM3
         data["description"] = DESCRIPTIONS[short]
-    data["websiteUrl"] = DOCS + f"{short}.md"
+    data["websiteUrl"] = WEBSITES.get(short, DOCS + f"{short}.md")
     data["icons"] = [{"src": RAW + "assets/listing-logos/" + logo_file(short),
                       "mimeType": "image/png", "sizes": ["400x400"]}]
     if short in SELF_VERSIONED:                                         # RM8
         release = agent_release(entry)
         data["version"] = release
+    elif short in HOSTED_ONLY:                                          # RM10
+        release = HOSTED_ONLY[short]
+        data["version"] = release
     else:
         release = release_of(data)
-        data["version"] = hosted_version(release)
+        data["version"] = hosted_version(release, REVISION.get(short, 0))  # RM9
     data["_meta"] = {META_KEY: {"viridis": {"release": release, "hostedBuild": HOSTED_BUILD}}}
     order = ["$schema", "name", "title", "description", "version", "websiteUrl",
              "icons", "repository", "remotes", "_meta"]
