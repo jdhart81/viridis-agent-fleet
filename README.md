@@ -143,4 +143,4 @@ Browse every project on the [Viridis profile](https://github.com/jdhart81). If t
 ## Boundary
 This repo contains agent cores, MCP adapters, tests, standards and self-host tooling. The hosted service layer (gateway, payment and settlement, seats, signing authority, operations, telemetry and customer data) is proprietary and is not in this repo. Please don't open PRs that add it.
 
-"Viridis", "Viridis Conservation" and the Viridis marks are trademarks of Viridis LLC; see `TRADEMARKS.md`.
+"Viridis", "Viridis Conservation" and the Viridis marks are trademarks of Viridis North LLC; see `TRADEMARKS.md`.

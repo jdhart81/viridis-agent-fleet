@@ -70,4 +70,4 @@ It reads [VergeCommon](https://vergecommon.com) public project records, and it w
 
 ## License
 
-Apache License 2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Copyright 2026 Viridis LLC.
+Apache License 2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Copyright 2026 Viridis North LLC.

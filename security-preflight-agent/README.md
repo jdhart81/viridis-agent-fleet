@@ -295,8 +295,8 @@ route, not to MCP `tools/call`.
   receipt store, rate limiting and operations. The hosted endpoint runs this
   folder's code behind that gateway; it adds payment and hosting, not
   different checks.
-- **Publisher:** the hosted service is operated by ViridisNorth LLC. "Viridis"
-  and the Viridis marks belong to Viridis LLC. Both are owned by Justin Hart,
+- **Publisher:** the hosted service is operated by Viridis North LLC,
+  which also owns the Viridis marks. The company is owned by Justin Hart,
   who publishes under the GitHub account `jdhart81`.
 - Contact: <justin@viridisconservation.com>. Security issues:
   see [SECURITY.md](../SECURITY.md).

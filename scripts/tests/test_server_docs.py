@@ -59,7 +59,7 @@ def test_sd5_connection_payment_and_ownership_on_every_page():
     for entry in sd.registry_entries():
         page = (sd.OUT / f"{entry['short']}.md").read_text()
         for needle in (entry["url"], "## Connect", "## Pricing and authentication",
-                       "## Hosted service and this repository", "ViridisNorth LLC",
+                       "## Hosted service and this repository", "Viridis North LLC",
                        "../HOSTED_MCP.md"):
             assert needle in page, (entry["name"], needle)
 
