@@ -128,13 +128,19 @@ class TestScanRegulations:
             "statutory_requirement_enforcement_enjoined")
         assert "sb-261-docket" in sb261.resource_link
         assert "injunction" in sb261.scope_note.lower()
-        assert sb261.source_verified_on == "2026-07-25"
+        assert sb261.source_verified_on == "2026-12-25"
+        assert "2026-11-09" in sb261.scope_note and "not final" in sb261.scope_note
         assert sb253.jurisdiction == Jurisdiction.CALIFORNIA
         # CARB Initial Regulation effective 2026-10-12 moved the first
         # Scope 1+2 deadline from 2026-08-10 to 2026-11-10.
         assert sb253.reporting_deadline == datetime(2026, 11, 10)
         assert sb253.effective_date == datetime(2026, 10, 12)
-        assert sb253.source_verified_on == "2026-11-04"
+        assert sb253.source_verified_on == "2026-12-25"
+        # CARB Enforcement Notice 2026-12-08 and Regulatory Update 2026-12-15:
+        # relief for the 2027 report, no 2027 due date, Scope 3 not required.
+        for fact in ("2026-12-08 Enforcement Notice", "has not set a 2027 due date",
+                     "Scope 3 is not required while a preliminary injunction"):
+            assert fact in sb253.scope_note, fact
 
     @pytest.mark.asyncio
     async def test_scan_does_not_count_past_deadline_as_urgent(self, agent):
