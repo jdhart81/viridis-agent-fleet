@@ -67,7 +67,7 @@ HOLD = {
 # serverInfo.version: the listing version is the release in agent.yaml (RM8).
 SELF_VERSIONED = {"agent-market-network"}
 # RM10: servers with no agent folder in this repository -> the release served.
-HOSTED_ONLY = {"habitat-connectivity": "1.0.0", "takeoff-desk": "0.2.0"}
+HOSTED_ONLY = {"habitat-connectivity": "1.0.0"}
 # RM9: listing text revised since the last agent release.
 REVISION = {"disclosure-compiler": 1, "ghg-ledger": 1, "regulatory-radar": 1}
 # Longer listing titles in the words people search for. The icon keeps the
@@ -78,7 +78,6 @@ TITLES = {
     "habitat-connectivity": "Habitat Connectivity: Wildlife Corridor Check",
     "quantity-takeoff": "Quantity Takeoff: Construction Material Calculator",
     "regulatory-radar": "Regulatory Radar: Climate Rules and Deadlines",
-    "takeoff-desk": "Takeoff Desk: Material Lists from House Plans",
     "taxcredit-engine": "Tax Credit Engine: Clean Energy Credit Estimates",
 }
 
@@ -114,7 +113,6 @@ SERVERS = {
     "settlement-engine": ("Settlement Engine", "∫", None),
     "smartscale": ("SmartScale", "1:n", None),
     "subscriptions": ("Subscriptions", "↺", None),
-    "takeoff-desk": ("Takeoff Desk", "PDF", None),
     "taxcredit-engine": ("Tax Credit Engine", "45Y", None),
     "verdigraph": ("Verdigraph", "◈", None),
     "viridisos": ("ViridisOS", "OS", None),
@@ -139,7 +137,6 @@ DESCRIPTIONS = {
     "habitat-connectivity": "How connected are your woods? Measure habitat patches and see where a corridor helps most. Free.",
     "quantity-takeoff": "How much material to buy: concrete, framing, drywall, tile, trim, paint. Math and waste shown.",
     "regulatory-radar": "Climate disclosure rules and deadlines: California SB 253 and SB 261, EU CSRD, ISSB, with sources.",
-    "takeoff-desk": "Draft material order for a house or fit-out, from room sizes or a plan PDF. Edit, price, export.",
     "taxcredit-engine": "Estimate US clean energy tax credits: 45Q, 45V, 45X, 45Y and 48E, with the rules cited.",
     "green-router": "Free energy and carbon footprint quotes for agent compute, and greener backend ranking.",
     "narrative-engine": "Turns ecological and agent data into audience-tailored grant, investor and policy narratives.",
