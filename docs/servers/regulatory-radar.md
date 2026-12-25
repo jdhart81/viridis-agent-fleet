@@ -8,7 +8,7 @@ Live authoritative-source regulatory change evidence, compliance screening, and 
 |---|---|
 | Registry name | `io.github.jdhart81/regulatory-radar` |
 | Endpoint (Streamable HTTP) | `https://mcp.viridisconservation.com/regulatory-radar/mcp` |
-| Version | 0.2.1 |
+| Version | 0.2.2 |
 | Tools | 6 |
 | Source | [`regulatory-radar-agent/`](../../regulatory-radar-agent/) |
 
@@ -43,7 +43,7 @@ Scan a jurisdiction (e.g. EU, US, california, or CA for Canada), optionally filt
 
 | Input | Type | Required | Description |
 |---|---|---|---|
-| `jurisdiction` | string | no | Where the company operates. One of: eu, uk, us, california, ca, au, jp, sg, global (ca is Canada; use california for the US state). A US state or EU member state is read as us or eu. |
+| `jurisdiction` | string | no | Required: where the company operates. One of: eu, uk, us, california, ca, au, jp, sg, global (ca is Canada; use california for the US state). A US state or EU member state is read as us or eu. Without it nothing is computed. |
 | `payment_ref` | string | no | Optional. A paid credit or payment reference, used only after the free daily calls. Leave it out to use the free tier or a seat. |
 | `query` | string | no | Optional words to look for in rule names, descriptions and requirements, for example: scope 3. |
 | `request_id` | string | no | Optional. Your id for this call. Repeat it to retry safely: the same request_id is never charged twice. |
@@ -75,7 +75,7 @@ Watch curated regulatory effective dates and deadlines in a bounded window. `sin
 
 | Input | Type | Required | Description |
 |---|---|---|---|
-| `jurisdiction` | string | no | Where the company operates, for example california, us, eu or uk. |
+| `jurisdiction` | string | no | Required: where the company operates. One of: eu, uk, us, california, ca, au, jp, sg, global (ca is Canada; use california for the US state). A US state or EU member state is read as us or eu. Without it nothing is computed. |
 | `payment_ref` | string | no | Optional. A paid credit or payment reference, used only after the free daily calls. Leave it out to use the free tier or a seat. |
 | `request_id` | string | no | Optional. Your id for this call. Repeat it to retry safely: the same request_id is never charged twice. |
 | `since_days` | integer | no | Optional. Window in days, before and after today. Default 90. |
@@ -85,7 +85,7 @@ Watch curated regulatory effective dates and deadlines in a bounded window. `sin
 
 Poll for text changes on official regulator pages since your last poll. Radar Watch keeps a durable log of every detected change to the registry-owned official sources (SEC, European Commission, EFRAG, CARB). Pass the …
 
-*changes records; structured output*
+*changes records; $0.25 per call after the free daily calls (x402 catalog); structured output*
 
 | Input | Type | Required | Description |
 |---|---|---|---|
@@ -121,7 +121,7 @@ No inputs.
 
 ## Example
 
-Request (`tools/call`, captured from the live endpoint on 2026-12-13):
+Request (`tools/call`, captured from the live endpoint on 2026-12-25):
 
 ```json
 {
@@ -137,6 +137,13 @@ Response (shortened):
 
 ```json
 {
+  "reader_summary": {
+    "text": "7 climate disclosure rules and frameworks may apply to energy companies in California: 1 binding (California SB 253), 2 on hold (California SB 261 and SEC 2024 Climate Disclosure Rule) and 4 voluntary or for governments. Key dates and official sources: [California climate disclosure rules for energy](https://mcp.viridisconservation.com/radar/brief/california/energy?from=result).",
+    "source": {
+      "title": "California climate disclosure rules for energy",
+      "url": "https://mcp.viridisconservation.com/radar/brief/california/energy?from=result"
+    }
+  },
   "jurisdiction": "california",
   "included_jurisdictions": [
     "california",
@@ -154,7 +161,7 @@ Response (shortened):
       "jurisdiction": "california",
       "effective_date": "2023-10-07T00:00:00",
       "deadline": "2026-01-01T00:00:00",
-      "days_until_deadline": -347,
+      "days_until_deadline": -359,
       "deadline_status": "past",
       "date_type": "first_reporting_deadline",
       "legal_status": "statutory_requirement_enforcement_enjoined",
@@ -164,18 +171,11 @@ Response (shortened):
       ],
       "requirements_count": 4,
       "source_url": "https://ww2.arb.ca.gov/public-comments/climate-related-financial-risk-reports-sb-261-docket",
-      "source_verified_on": "2026-07-25",
-      "scope_note": "The statutory date has passed, but CARB says a Ninth Circuit injunction prevents enforcement for failure to post and submit by that date. CARB's public docket accepts voluntary reports. Verify current litigation and entity-specific coverage before relying on this entry."
+      "source_verified_on": "2026-12-25",
+      "scope_note": "On hold. On 2026-11-09 the Ninth Circuit (No. 25-5327) held that SB 261 likely violates the First Amendment and ordered preliminary relief; CARB's 2026-12-08 notice says it is not enforcing SB 261 reporting for now. The case is not final and the injunction could change. CARB's public docket accepts voluntary reports. Verify current litigation and entity-specific coverage before relying on this entry."
     },
     {
       "id": "ca-sb253-2026",
-      "name": "California SB 253 — First Mandatory Scope 1+2 Filing",
-      "jurisdiction": "california",
-      "effective_date": "2026-10-12T00:00:00",
-      "deadline": "2026-11-10T00:00:00",
-      "days_until_deadline": -34,
-      "deadline_status": "past",
-      "date_type": "first_reporting_deadline",
   …
 ```
 
@@ -187,4 +187,4 @@ Read-only and verification tools are free. Paid tools include 10 free calls per 
 
 This server's logic, MCP adapter and tests are open source (Apache-2.0) in [`regulatory-radar-agent/`](../../regulatory-radar-agent/); self-hosting gives the same results for the same inputs. The hosted gateway (payments, signing keys, receipt and usage storage, rate limits) is operated by Viridis and is not in this repository. The hosted service is operated by ViridisNorth LLC; the "Viridis" marks belong to Viridis LLC; both are owned by Justin Hart, who publishes as GitHub `jdhart81`. Contact: <justin@viridisconservation.com>.
 
-*Generated by `scripts/server_docs.py` from the live endpoint (2026-12-13T00:36:46Z).*
+*Generated by `scripts/server_docs.py` from the live endpoint (2026-12-25T15:02:16Z).*
