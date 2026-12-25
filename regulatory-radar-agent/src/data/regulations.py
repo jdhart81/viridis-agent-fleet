@@ -212,7 +212,7 @@ def build_regulations(Regulation, Jurisdiction, Sector, datetime):
             ],
             penalties=(
                 "CARB states it will not enforce failure to post or submit "
-                "the January 1, 2026 report while the appellate injunction "
+                "SB 261 reports while the preliminary injunction "
                 "remains in effect"),
             standards=["California SB 261", "TCFD"],
             description=(
@@ -225,13 +225,15 @@ def build_regulations(Regulation, Jurisdiction, Sector, datetime):
             legal_status="statutory_requirement_enforcement_enjoined",
             date_type="first_reporting_deadline",
             scope_note=(
-                "The statutory date has passed, but CARB says a Ninth Circuit "
-                "injunction prevents enforcement for failure to post and "
-                "submit by that date. CARB's public docket accepts voluntary "
-                "reports. Verify current litigation and entity-specific "
-                "coverage before relying on this entry."
+                "On hold. On 2026-11-09 the Ninth Circuit (No. 25-5327) held "
+                "that SB 261 likely violates the First Amendment and ordered "
+                "preliminary relief; CARB's 2026-12-08 notice says it is not "
+                "enforcing SB 261 reporting for now. The case is not final "
+                "and the injunction could change. CARB's public docket accepts "
+                "voluntary reports. Verify current litigation and "
+                "entity-specific coverage before relying on this entry."
             ),
-            source_verified_on="2026-07-25",
+            source_verified_on="2026-12-25",
         ),
 
         # ─── UK regulations ────────────────────────────────────────────────
@@ -379,11 +381,20 @@ def build_regulations(Regulation, Jurisdiction, Sector, datetime):
                 "Initial Regulation (17 CCR 96070-96077) took effect "
                 "2026-10-12 and set the first Scope 1+2 deadline to "
                 "2026-11-10 (moved from 2026-08-10). Entities not collecting "
-                "Scope 1+2 data as of 2024-12-05 may file a statement of "
-                "non-reporting for the first year. Scope 3 and assurance for "
-                "2027+ are left to a separate rulemaking."
+                "Scope 1+2 data as of 2024-12-05 could file a statement of "
+                "non-reporting for the first year. For the report due in 2027, "
+                "CARB's 2026-12-08 Enforcement Notice accepts prior fiscal "
+                "year Scope 1+2 emissions that can be determined from data "
+                "held or being collected on that date, assured or not, or a "
+                "letterhead statement that there was none; sending neither may "
+                "lead to enforcement. CARB has not set a 2027 due date in that "
+                "notice or its 2026-12-15 update; proposed rules for 2027 "
+                "onward, with limited assurance, are expected in the first "
+                "half of 2027. Scope 3 is not required while a preliminary "
+                "injunction is in effect (Ninth Circuit No. 25-5327, "
+                "2026-11-09)."
             ),
-            source_verified_on="2026-11-04",
+            source_verified_on="2026-12-25",
             # A6: applicability gate. 17 CCR 96072(a)(11): a "reporting
             # entity" is a partnership, corporation, LLC or other business
             # entity with total annual revenues in excess of $1,000,000,000
