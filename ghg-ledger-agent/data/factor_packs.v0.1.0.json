@@ -1,7 +1,7 @@
 {
   "schema_version": "viridis.ghg.factor-packs.v1",
-  "pack_version": "2026.11.19-v0.3.0",
-  "effective_as_of": "2026-11-19",
+  "pack_version": "2026.12.25-v0.4.0",
+  "effective_as_of": "2026-12-25",
   "disclaimer": "Deterministic activity-data calculation only. Not assurance, legal, accounting, lifecycle-analysis, regulatory-compliance, or filing advice. Results cover only supplied activities and do not establish inventory completeness, organizational boundaries, materiality, or ESRS compliance.",
   "gwp_profile": {
     "id": "ipcc_ar6_gwp100_v0.1.0",
@@ -93,6 +93,24 @@
       "publisher": "United States Environmental Protection Agency",
       "date": "2025-01-15",
       "url": "https://www.epa.gov/system/files/documents/2025-01/ghg-emission-factors-hub-2025.pdf"
+    },
+    {
+      "id": "epa-ghg-factor-hub-2024",
+      "authority": "EPA 2024 GHG Emission Factors Hub",
+      "title": "Emission Factors for Greenhouse Gas Inventories, Tables 1, 2, 9, and 10",
+      "publisher": "United States Environmental Protection Agency",
+      "date": "2024-06-05",
+      "url": "https://www.epa.gov/system/files/documents/2024-02/ghg-emission-factors-hub-2024.pdf",
+      "note": "Archived edition, last modified June 5, 2024. Gas masses copied as published; CO2e is computed with this pack's GWP profile. The waste factor is published by EPA as CO2e."
+    },
+    {
+      "id": "epa-ghg-factor-hub-2023",
+      "authority": "EPA 2023 GHG Emission Factors Hub",
+      "title": "Emission Factors for Greenhouse Gas Inventories, Tables 1, 2, 9, and 10",
+      "publisher": "United States Environmental Protection Agency",
+      "date": "2023-09-12",
+      "url": "https://www.epa.gov/system/files/documents/2023-03/ghg_emission_factors_hub.pdf",
+      "note": "Archived edition, last modified 12 September 2023. Gas masses copied as published; CO2e is computed with this pack's GWP profile. The waste factor is published by EPA as CO2e."
     },
     {
       "id": "epa-egrid2023-ar6-faq",
@@ -841,6 +859,388 @@
       "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "mass_unit": "g", "mass_per_unit": {"co2": "66", "ch4_fossil": "0.0046", "n2o": "0.0019"}},
       "source_id": "epa-ghg-factor-hub-2025",
       "source_ids": ["epa-ghg-factor-hub-2025", "ipcc-ar6-wgi-ch7-table-7-15", "ghg-protocol-corporate-and-scope3"]
+    },
+    "epa_2024_stationary_natural_gas": {
+      "activity_type": "stationary_combustion_natural_gas",
+      "unit": "mmbtu",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_1",
+      "category": "stationary_combustion",
+      "scope3_category": null,
+      "conversion_group": "energy_mmbtu",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "53.06", "ch4_fossil": "0.001", "n2o": "0.0001"}},
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2024_stationary_diesel": {
+      "activity_type": "stationary_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_1",
+      "category": "stationary_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21", "ch4_fossil": "0.00041", "n2o": "0.00008"}},
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2024_stationary_propane": {
+      "activity_type": "stationary_combustion_propane",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_1",
+      "category": "stationary_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "5.72", "ch4_fossil": "0.00027", "n2o": "0.00005"}},
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2024_onroad_diesel_co2": {
+      "activity_type": "mobile_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21"}, "coverage_note": "On-road vehicles: fuel CO2 only (EPA Table 2). CH4 and N2O depend on vehicle type, model year and miles (EPA Tables 3 and 4) and are not included; they are typically a small share of on-road CO2e."},
+      "applicability": {
+        "id": "epa_2024_onroad_diesel_co2",
+        "requires": {
+          "mobile_source_class": "on_road"
+        },
+        "description": "EPA Table 2 diesel fuel CO2 for on-road trucks, vans and cars. CH4/N2O excluded (see coverage note)."
+      },
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024"]
+    },
+    "epa_2024_onroad_gasoline_co2": {
+      "activity_type": "mobile_combustion_gasoline",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "8.78"}, "coverage_note": "On-road vehicles: fuel CO2 only (EPA Table 2). CH4 and N2O depend on vehicle type, model year and miles (EPA Tables 3 and 4) and are not included; they are typically a small share of on-road CO2e."},
+      "applicability": {
+        "id": "epa_2024_onroad_gasoline_co2",
+        "requires": {
+          "mobile_source_class": "on_road"
+        },
+        "description": "EPA Table 2 motor gasoline CO2 for on-road cars, vans and light trucks. CH4/N2O excluded (see coverage note)."
+      },
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024"]
+    },
+    "epa_2024_waste_mixed_msw_landfill": {
+      "activity_type": "waste_landfilled_mixed_msw",
+      "unit": "short_ton",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_3",
+      "category": "waste_generated_in_operations",
+      "scope3_category": "category_5_waste_generated_in_operations",
+      "conversion_group": "mass_short_ton",
+      "co2e_or_gas_breakdown": {"kind": "direct_co2e", "value": "580", "mass_unit": "kg", "gas_resolution": "direct_co2e_only"},
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ghg-protocol-corporate-and-scope3"]
+    },
+    "epa_2024_business_travel_passenger_car": {
+      "activity_type": "business_travel_passenger_car",
+      "unit": "vehicle_mile",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_3",
+      "category": "business_travel",
+      "scope3_category": "category_6_business_travel",
+      "conversion_group": "distance_vehicle_mile",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "0.306", "ch4_fossil": "0.000009", "n2o": "0.000006"}},
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ipcc-ar6-wgi-ch7-table-7-15", "ghg-protocol-corporate-and-scope3"]
+    },
+    "epa_2024_air_short_haul": {
+      "activity_type": "business_travel_air",
+      "unit": "passenger_mile",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_3",
+      "category": "business_travel",
+      "scope3_category": "category_6_business_travel",
+      "conversion_group": "distance_passenger_mile",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "mass_unit": "g", "mass_per_unit": {"co2": "207", "ch4_fossil": "0.0064", "n2o": "0.0066"}},
+      "applicability": {
+        "id": "epa_2024_air_short_haul",
+        "requires": {
+          "flight_haul": "short"
+        },
+        "description": "EPA Table 10 Air Travel - Short Haul (< 300 miles), per passenger-mile. Report each flight's passenger-miles under its own haul."
+      },
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ipcc-ar6-wgi-ch7-table-7-15", "ghg-protocol-corporate-and-scope3"]
+    },
+    "epa_2024_air_medium_haul": {
+      "activity_type": "business_travel_air",
+      "unit": "passenger_mile",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_3",
+      "category": "business_travel",
+      "scope3_category": "category_6_business_travel",
+      "conversion_group": "distance_passenger_mile",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "mass_unit": "g", "mass_per_unit": {"co2": "129", "ch4_fossil": "0.0006", "n2o": "0.0041"}},
+      "applicability": {
+        "id": "epa_2024_air_medium_haul",
+        "requires": {
+          "flight_haul": "medium"
+        },
+        "description": "EPA Table 10 Air Travel - Medium Haul (>= 300 miles, < 2300 miles), per passenger-mile."
+      },
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ipcc-ar6-wgi-ch7-table-7-15", "ghg-protocol-corporate-and-scope3"]
+    },
+    "epa_2024_air_long_haul": {
+      "activity_type": "business_travel_air",
+      "unit": "passenger_mile",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_3",
+      "category": "business_travel",
+      "scope3_category": "category_6_business_travel",
+      "conversion_group": "distance_passenger_mile",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "mass_unit": "g", "mass_per_unit": {"co2": "163", "ch4_fossil": "0.0006", "n2o": "0.0052"}},
+      "applicability": {
+        "id": "epa_2024_air_long_haul",
+        "requires": {
+          "flight_haul": "long"
+        },
+        "description": "EPA Table 10 Air Travel - Long Haul (>= 2300 miles), per passenger-mile."
+      },
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ipcc-ar6-wgi-ch7-table-7-15", "ghg-protocol-corporate-and-scope3"]
+    },
+    "epa_2024_intercity_rail": {
+      "activity_type": "business_travel_rail",
+      "unit": "passenger_mile",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_3",
+      "category": "business_travel",
+      "scope3_category": "category_6_business_travel",
+      "conversion_group": "distance_passenger_mile",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "mass_unit": "g", "mass_per_unit": {"co2": "113", "ch4_fossil": "0.0092", "n2o": "0.0026"}},
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ipcc-ar6-wgi-ch7-table-7-15", "ghg-protocol-corporate-and-scope3"]
+    },
+    "epa_2024_bus": {
+      "activity_type": "business_travel_bus",
+      "unit": "passenger_mile",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_3",
+      "category": "business_travel",
+      "scope3_category": "category_6_business_travel",
+      "conversion_group": "distance_passenger_mile",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "mass_unit": "g", "mass_per_unit": {"co2": "71", "ch4_fossil": "0.005", "n2o": "0.0021"}},
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ipcc-ar6-wgi-ch7-table-7-15", "ghg-protocol-corporate-and-scope3"]
+    },
+    "epa_2023_stationary_natural_gas": {
+      "activity_type": "stationary_combustion_natural_gas",
+      "unit": "mmbtu",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_1",
+      "category": "stationary_combustion",
+      "scope3_category": null,
+      "conversion_group": "energy_mmbtu",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "53.06", "ch4_fossil": "0.001", "n2o": "0.0001"}},
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2023_stationary_diesel": {
+      "activity_type": "stationary_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_1",
+      "category": "stationary_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21", "ch4_fossil": "0.00041", "n2o": "0.00008"}},
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2023_stationary_propane": {
+      "activity_type": "stationary_combustion_propane",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_1",
+      "category": "stationary_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "5.72", "ch4_fossil": "0.00027", "n2o": "0.00005"}},
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2023_onroad_diesel_co2": {
+      "activity_type": "mobile_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21"}, "coverage_note": "On-road vehicles: fuel CO2 only (EPA Table 2). CH4 and N2O depend on vehicle type, model year and miles (EPA Tables 3 and 4) and are not included; they are typically a small share of on-road CO2e."},
+      "applicability": {
+        "id": "epa_2023_onroad_diesel_co2",
+        "requires": {
+          "mobile_source_class": "on_road"
+        },
+        "description": "EPA Table 2 diesel fuel CO2 for on-road trucks, vans and cars. CH4/N2O excluded (see coverage note)."
+      },
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023"]
+    },
+    "epa_2023_onroad_gasoline_co2": {
+      "activity_type": "mobile_combustion_gasoline",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "8.78"}, "coverage_note": "On-road vehicles: fuel CO2 only (EPA Table 2). CH4 and N2O depend on vehicle type, model year and miles (EPA Tables 3 and 4) and are not included; they are typically a small share of on-road CO2e."},
+      "applicability": {
+        "id": "epa_2023_onroad_gasoline_co2",
+        "requires": {
+          "mobile_source_class": "on_road"
+        },
+        "description": "EPA Table 2 motor gasoline CO2 for on-road cars, vans and light trucks. CH4/N2O excluded (see coverage note)."
+      },
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023"]
+    },
+    "epa_2023_waste_mixed_msw_landfill": {
+      "activity_type": "waste_landfilled_mixed_msw",
+      "unit": "short_ton",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_3",
+      "category": "waste_generated_in_operations",
+      "scope3_category": "category_5_waste_generated_in_operations",
+      "conversion_group": "mass_short_ton",
+      "co2e_or_gas_breakdown": {"kind": "direct_co2e", "value": "520", "mass_unit": "kg", "gas_resolution": "direct_co2e_only"},
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ghg-protocol-corporate-and-scope3"]
+    },
+    "epa_2023_business_travel_passenger_car": {
+      "activity_type": "business_travel_passenger_car",
+      "unit": "vehicle_mile",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_3",
+      "category": "business_travel",
+      "scope3_category": "category_6_business_travel",
+      "conversion_group": "distance_vehicle_mile",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "0.313", "ch4_fossil": "0.000008", "n2o": "0.000007"}},
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15", "ghg-protocol-corporate-and-scope3"]
+    },
+    "epa_2023_air_short_haul": {
+      "activity_type": "business_travel_air",
+      "unit": "passenger_mile",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_3",
+      "category": "business_travel",
+      "scope3_category": "category_6_business_travel",
+      "conversion_group": "distance_passenger_mile",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "mass_unit": "g", "mass_per_unit": {"co2": "207", "ch4_fossil": "0.0064", "n2o": "0.0066"}},
+      "applicability": {
+        "id": "epa_2023_air_short_haul",
+        "requires": {
+          "flight_haul": "short"
+        },
+        "description": "EPA Table 10 Air Travel - Short Haul (< 300 miles), per passenger-mile. Report each flight's passenger-miles under its own haul."
+      },
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15", "ghg-protocol-corporate-and-scope3"]
+    },
+    "epa_2023_air_medium_haul": {
+      "activity_type": "business_travel_air",
+      "unit": "passenger_mile",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_3",
+      "category": "business_travel",
+      "scope3_category": "category_6_business_travel",
+      "conversion_group": "distance_passenger_mile",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "mass_unit": "g", "mass_per_unit": {"co2": "129", "ch4_fossil": "0.0006", "n2o": "0.0041"}},
+      "applicability": {
+        "id": "epa_2023_air_medium_haul",
+        "requires": {
+          "flight_haul": "medium"
+        },
+        "description": "EPA Table 10 Air Travel - Medium Haul (>= 300 miles, < 2300 miles), per passenger-mile."
+      },
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15", "ghg-protocol-corporate-and-scope3"]
+    },
+    "epa_2023_air_long_haul": {
+      "activity_type": "business_travel_air",
+      "unit": "passenger_mile",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_3",
+      "category": "business_travel",
+      "scope3_category": "category_6_business_travel",
+      "conversion_group": "distance_passenger_mile",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "mass_unit": "g", "mass_per_unit": {"co2": "163", "ch4_fossil": "0.0006", "n2o": "0.0052"}},
+      "applicability": {
+        "id": "epa_2023_air_long_haul",
+        "requires": {
+          "flight_haul": "long"
+        },
+        "description": "EPA Table 10 Air Travel - Long Haul (>= 2300 miles), per passenger-mile."
+      },
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15", "ghg-protocol-corporate-and-scope3"]
+    },
+    "epa_2023_intercity_rail": {
+      "activity_type": "business_travel_rail",
+      "unit": "passenger_mile",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_3",
+      "category": "business_travel",
+      "scope3_category": "category_6_business_travel",
+      "conversion_group": "distance_passenger_mile",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "mass_unit": "g", "mass_per_unit": {"co2": "113", "ch4_fossil": "0.0092", "n2o": "0.0026"}},
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15", "ghg-protocol-corporate-and-scope3"]
+    },
+    "epa_2023_bus": {
+      "activity_type": "business_travel_bus",
+      "unit": "passenger_mile",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_3",
+      "category": "business_travel",
+      "scope3_category": "category_6_business_travel",
+      "conversion_group": "distance_passenger_mile",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "mass_unit": "g", "mass_per_unit": {"co2": "55", "ch4_fossil": "0.0063", "n2o": "0.0011"}},
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15", "ghg-protocol-corporate-and-scope3"]
     }
   }
 }

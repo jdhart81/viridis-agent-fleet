@@ -177,10 +177,10 @@ class GHGLedgerInvariants(unittest.TestCase):
         self.assertNotIn("factor_vintage", result["line_items"][0])              # exact year: unchanged
         self.assertTrue(self.core.verify_result(result)["valid"])
 
-        # never a later factor: natural gas is bundled for 2025 only
-        earlier = self.calculate([natural_gas(year=2024)])
+        # never a later factor: natural gas is bundled from 2023
+        earlier = self.calculate([natural_gas(year=2022)])
         self.assertEqual(earlier["inventory_status"], "indeterminate")
-        self.assertIn("US 2025", earlier["indeterminate"][0]["reason"])
+        self.assertIn("US 2023, US 2024, US 2025", earlier["indeterminate"][0]["reason"])
         # never a future activity year, never another region
         self.assertEqual(self.calculate([grid(year=2031)])["inventory_status"], "indeterminate")
         self.assertEqual(self.calculate([grid(region="FR", year=2025)])["inventory_status"],

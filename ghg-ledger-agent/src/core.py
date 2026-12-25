@@ -157,6 +157,16 @@ _ACTIVITY_ALIASES = {name: _ELECTRICITY_ACTIVITY for name in (
     "electricity_purchased", "purchased_power", "power", "grid_power",
     "electric_power", "electricity_use", "electricity_consumption",
     "utility_electricity")}
+# AL6 fuel names that can mean only one bundled activity type. "diesel" and
+#     "fuel" are left out on purpose: they can be a building, a generator or a
+#     vehicle, and that choice is the caller's.
+_ACTIVITY_ALIASES.update({
+    "natural_gas": "stationary_combustion_natural_gas",
+    "pipeline_gas": "stationary_combustion_natural_gas",
+    "propane": "stationary_combustion_propane",
+    "heating_oil": "stationary_combustion_diesel",
+    "heating_oil_no_2": "stationary_combustion_diesel",
+})
 _STATE_MAP_MIN_SHARE = Decimal("0.99")
 _STATE_TABLE_SOURCE = ("EPA Power Profiler zip code tool v14.2 (2025-01-21, "
                        "eGRID2023 rev 1), Zip-subregion sheet")
