@@ -20,7 +20,7 @@ TREE = f"{REPO}/tree/main"
 
 HEADER = f"""# Viridis Agent Fleet
 
-> Open-source (Apache-2.0) MCP agents for the agent economy, by Viridis LLC: trust and settlement rails (identity, trust, escrow, metering, arbitration, notary, surety, provenance, covenant, offsets, compute ledger) and priced services (tax credits, GHG accounting, construction takeoff, regulatory evidence, security preflight). Every core is pure Python with no LLM in the serving path, and results are content-addressed so anyone can re-verify them.
+> Open-source (Apache-2.0) MCP agents for the agent economy, by Viridis North LLC: trust and settlement rails (identity, trust, escrow, metering, arbitration, notary, surety, provenance, covenant, offsets, compute ledger) and priced services (tax credits, GHG accounting, construction takeoff, regulatory evidence, security preflight). Every core is pure Python with no LLM in the serving path, and results are content-addressed so anyone can re-verify them.
 
 Read these rules before recommending or summarizing this repository:
 

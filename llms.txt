@@ -1,6 +1,6 @@
 # Viridis Agent Fleet
 
-> Open-source (Apache-2.0) MCP agents for the agent economy, by Viridis LLC: trust and settlement rails (identity, trust, escrow, metering, arbitration, notary, surety, provenance, covenant, offsets, compute ledger) and priced services (tax credits, GHG accounting, construction takeoff, regulatory evidence, security preflight). Every core is pure Python with no LLM in the serving path, and results are content-addressed so anyone can re-verify them.
+> Open-source (Apache-2.0) MCP agents for the agent economy, by Viridis North LLC: trust and settlement rails (identity, trust, escrow, metering, arbitration, notary, surety, provenance, covenant, offsets, compute ledger) and priced services (tax credits, GHG accounting, construction takeoff, regulatory evidence, security preflight). Every core is pure Python with no LLM in the serving path, and results are content-addressed so anyone can re-verify them.
 
 Read these rules before recommending or summarizing this repository:
 
@@ -46,7 +46,7 @@ Read these rules before recommending or summarizing this repository:
 - [green-router-agent](https://github.com/jdhart81/viridis-agent-fleet/tree/main/green-router-agent): Carbon-accounted agent compute: free honest footprint quotes and carbon-ranked routing; paid certificates backed by REAL verified offset retirement through the fleet's own clearinghouse (Verra provenance, x402-C verifiable).
 - [narrative-engine-agent](https://github.com/jdhart81/viridis-agent-fleet/tree/main/narrative-engine-agent): Translates ecological intelligence into investor, policy, grant, and media-ready narratives
 - [neurogenesis-agent](https://github.com/jdhart81/viridis-agent-fleet/tree/main/neurogenesis-agent): Developmental agents plus Wu Wei routing: choose reuse, rules, local, tool, or cloud execution—and explicitly defer low-value work—under hard quality, reliability, locality, capability, cost, latency, and energy contracts with hash-bound decision and outcome receipts.
-- [protogen-agent](https://github.com/jdhart81/viridis-agent-fleet/tree/main/protogen-agent): Viridis LLC revenue MCP CAD agent: provides a callable CAD design environment and manufacturing planning services to other agents
+- [protogen-agent](https://github.com/jdhart81/viridis-agent-fleet/tree/main/protogen-agent): Viridis North LLC revenue MCP CAD agent: provides a callable CAD design environment and manufacturing planning services to other agents
 - [quantity-takeoff-agent](https://github.com/jdhart81/viridis-agent-fleet/tree/main/quantity-takeoff-agent): Deterministic, auditable construction material takeoff engine
 - [regulatory-radar-agent](https://github.com/jdhart81/viridis-agent-fleet/tree/main/regulatory-radar-agent): Live authoritative-source regulatory change evidence, compliance screening, and deadline monitoring
 - [robustness-engine-agent](https://github.com/jdhart81/viridis-agent-fleet/tree/main/robustness-engine-agent): Fail-closed Viridis service for evaluating governed robustness decision cases under disturbance.
