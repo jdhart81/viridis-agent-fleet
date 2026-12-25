@@ -323,6 +323,20 @@ class ValidationError(ValueError):
         self.constraint = constraint
 
 
+_PITCH_SPELLING = re.compile(
+    r"^\s*(\d+)(?:\.0+)?\s*(?::|/|-?\s*in\s*-?|\s+on\s+)\s*12(?:\.0+)?\s*(?:pitch)?\s*$",
+    re.IGNORECASE)
+
+
+def _pitch_key(text: str) -> str:
+    """QT11: read a rise-per-12 pitch written as 6/12, 6 in 12, 6-in-12 or
+    6:12 as the pack's own key "6:12". Only an explicit run of 12 is read;
+    bare numbers, degrees, percents and other runs are returned unchanged
+    (and so stay indeterminate): nothing is guessed."""
+    match = _PITCH_SPELLING.match(text)
+    return f"{int(match.group(1))}:12" if match else text
+
+
 class IndeterminateError(ValueError):
     """A line cannot be calculated without guessing and must be excluded."""
 
@@ -1215,16 +1229,22 @@ class QuantityTakeoffCore:
 
     def _roofing(self, item: dict, ctx: dict, item_id: str) -> list[dict]:
         area, area_operands = self._area(ctx)
-        pitch = self._text(ctx, "pitch")
+        pitch_sent = self._text(ctx, "pitch")
+        pitch = _pitch_key(pitch_sent)                                  # QT11
         pitch_factor = PACK["roof_pitch_multipliers"].get(pitch)
         if not pitch_factor:
-            raise IndeterminateError(f"roof pitch factor not in pack {PACK['pack_version']}: {pitch}",
-                                     "pitch", pitch)
+            raise IndeterminateError(
+                f"roof pitch factor not in pack {PACK['pack_version']}: {pitch_sent}; "
+                "give rise per 12 of run as one of "
+                + ", ".join(PACK["roof_pitch_multipliers"])
+                + " (\"6/12\" and \"6 in 12\" are read as \"6:12\")",
+                "pitch", pitch_sent)
         square_area = PACK["constants"]["roofing_square_area_ft2"]
         net = area / Decimal(square_area["value"]) * Decimal(pitch_factor["value"])
         definition = PACK["assemblies"]["asphalt_shingle"]
         operands = {**area_operands, "square_area_ft2": square_area["value"],
                     "pitch": pitch, "pitch_multiplier": pitch_factor["value"],
+                    **({"pitch_as_sent": pitch_sent} if pitch_sent != pitch else {}),
                     "net_squares": _plain(net)}
         return [self._line(
             item=item, item_id=item_id, assembly="asphalt_shingle", trade="roofing",
