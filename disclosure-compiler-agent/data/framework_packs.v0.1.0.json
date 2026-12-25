@@ -1,13 +1,13 @@
 {
   "schema_version": "viridis.disclosure.framework-packs.v1",
-  "pack_version": "2026.11.19-v0.3.0",
-  "effective_as_of": "2026-11-19",
+  "pack_version": "2026.12.25-v0.4.0",
+  "effective_as_of": "2026-12-25",
   "disclaimer": "Disclosure draft for professional review only. This deterministic assembly is not a filed, assured, audited, or legally sufficient report and is not legal, accounting, assurance, or regulatory advice. Missing fields remain explicit gaps; applicability and materiality must be confirmed by qualified professionals.",
   "ghg_verifier": {
     "producer_agent_id": "ghg-ledger-agent",
     "producer_version": "0.1.0",
-    "factor_pack_version": "2026.11.19-v0.3.0",
-    "factor_pack_sha256": "18b1801146e674892651a36d62f6da30f8ed282921f486ca3b55fc9491e7cefe",
+    "factor_pack_version": "2026.12.25-v0.4.0",
+    "factor_pack_sha256": "e7c5c68861bf1a675e9078589af096e9f7e6c0455a253ac2a72c471fb98772ca",
     "audit_profile": "viridis.ghg-ledger.audit.v0.1.0",
     "required_checks": ["audit_hash", "conservation", "notary_payload", "offset_weave", "factor_pack_current"]
   },
