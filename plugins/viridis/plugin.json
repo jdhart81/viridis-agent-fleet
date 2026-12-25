@@ -1,0 +1,30 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "viridis",
+  "displayName": "Viridis",
+  "description": "Carbon footprints, climate rules, clean energy tax credits, building material lists and habitat checks, with the math and sources shown.",
+  "version": "1.0.0",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Work out the Scope 2 emissions for 12,000 kWh of US grid electricity in 2023",
+    "Which climate disclosure rules apply to a California company with $1.2 billion in revenue?",
+    "How much concrete do I need for a 20 by 30 foot slab, 4 inches thick?"
+  ],
+  "author": {
+    "name": "Viridis",
+    "url": "https://viridisconservation.com"
+  },
+  "homepage": "https://viridisconservation.com/plugins",
+  "repository": "https://github.com/jdhart81/viridis-agent-fleet",
+  "license": "Apache-2.0",
+  "keywords": [
+    "carbon-footprint",
+    "ghg-emissions",
+    "climate-disclosure",
+    "sb-253",
+    "tax-credit",
+    "construction",
+    "material-takeoff",
+    "habitat-connectivity"
+  ]
+}

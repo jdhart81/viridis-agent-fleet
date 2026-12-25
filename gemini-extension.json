@@ -1,0 +1,31 @@
+{
+  "name": "viridis",
+  "version": "1.0.0",
+  "description": "Carbon footprints, climate rules, clean energy tax credits, building material lists and habitat checks, with the math and sources shown.",
+  "mcpServers": {
+    "carbon-footprint": {
+      "httpUrl": "https://mcp.viridisconservation.com/directory/ghg-ledger/mcp"
+    },
+    "climate-rules": {
+      "httpUrl": "https://mcp.viridisconservation.com/directory/regulatory-radar/mcp"
+    },
+    "climate-report": {
+      "httpUrl": "https://mcp.viridisconservation.com/directory/disclosure-compiler/mcp"
+    },
+    "tax-credits": {
+      "httpUrl": "https://mcp.viridisconservation.com/directory/taxcredit-engine/mcp"
+    },
+    "material-takeoff": {
+      "httpUrl": "https://mcp.viridisconservation.com/directory/quantity-takeoff/mcp"
+    },
+    "habitat": {
+      "httpUrl": "https://mcp.viridisconservation.com/directory/habitat/mcp"
+    },
+    "security-check": {
+      "httpUrl": "https://mcp.viridisconservation.com/directory/security-check/mcp"
+    },
+    "vergecommon": {
+      "httpUrl": "https://vergecommon.com/mcp"
+    }
+  }
+}
