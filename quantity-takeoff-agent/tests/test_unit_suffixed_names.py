@@ -15,6 +15,9 @@ S6 with no unit anywhere, the unit_system refusal names the unitless
    unchanged.
 S7 unit_system is read case-insensitively ("Imperial", "Metric"); other
    words are still refused.
+S9 optional dimensions are read too: a suffixed optional dimension
+   (opening_width_ft, stock_length_ft, box_coverage_sq_ft) changes the
+   result exactly as its {value, unit} form does; it is never dropped.
 S8 a call without suffixed names has no dimension_names_read key (results
    for existing callers are unchanged).
 """
@@ -123,6 +126,32 @@ class UnitSuffixedNames(unittest.TestCase):
         out = run([dict(STATED, unit_system="imperial")])
         geometry = out["data"]["line_items"][0]["geometry"]
         self.assertNotIn("dimension_names_read", geometry)
+
+    def test_s9_optional_dimensions_read(self):
+        cases = [
+            ("cabinets", {"length_ft": 20, "opening_width_ft": 5},
+             {"length": {"value": 20, "unit": "ft"},
+              "opening_width": {"value": 5, "unit": "ft"}}),
+            ("trim", {"length_ft": 100, "opening_width_ft": 6, "stock_length_ft": 16},
+             {"length": {"value": 100, "unit": "ft"},
+              "opening_width": {"value": 6, "unit": "ft"},
+              "stock_length": {"value": 16, "unit": "ft"}}),
+            ("flooring", {"area_sq_ft": 500, "box_coverage_sq_ft": 20},
+             {"area": {"value": 500, "unit": "ft2"},
+              "box_coverage": {"value": 20, "unit": "ft2"}}),
+        ]
+        for assembly, suffixed, stated in cases:
+            a = run([{"assembly": assembly, "dimensions": suffixed}])
+            b = run([{"assembly": assembly, "dimensions": stated}])
+            self.assertEqual(b["status"], "ok", (assembly, b))
+            self.assertEqual(a["status"], "ok", (assembly, a))
+            self.assertEqual(a["data"]["grand_rollup"]["totals_by_unit"],
+                             b["data"]["grand_rollup"]["totals_by_unit"], assembly)
+            self.assertEqual(lines(a), lines(b), assembly)
+        cab = run([{"assembly": "cabinets",
+                    "dimensions": {"length_ft": 20, "opening_width_ft": 5}}])
+        self.assertEqual(cab["data"]["grand_rollup"]["totals_by_unit"]["lf"]["net_qty"],
+                         "15.000")
 
 
 if __name__ == "__main__":
