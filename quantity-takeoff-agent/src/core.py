@@ -29,6 +29,16 @@ QT15 Finishes (tile, flooring, trim, cabinets) use only sizes the caller
      joints are ignored, so a count is never lowered for grout. Cabinets are
      linear feet of run, never a count of cabinets. Openings wider than the
      run are refused.
+QT16 A dimension named with its unit as a suffix ("length_ft": 20,
+     "thickness_in": 4, "area_sq_ft": 500) is read as that dimension with
+     that unit ({"value": 20, "unit": "ft"}) only when the name before the
+     suffix is a pack dimension, the full name is not, and the suffix names a
+     pack unit in exactly one conversion group. The same dimension sent both
+     ways, or a mapped unit that disagrees, is refused, never picked. The
+     names read are recorded in geometry.dimension_names_read. When
+     unit_system still cannot be determined, the refusal names the dimensions
+     that carry no unit, so one retry can succeed. unit_system spellings are
+     read case-insensitively ("Imperial", "Metric").
 """
 
 from __future__ import annotations
@@ -277,6 +287,93 @@ def _unit_system_of(unit: Any) -> Optional[str]:
             if canonical in units:
                 return system
     return None
+
+
+def _pack_dimension_names() -> frozenset:
+    """QT16: every dimension name an assembly in the pack reads."""
+    names = set()
+    for assembly in PACK["assemblies"].values():
+        for entry in assembly.get("required_dimensions", []) or []:
+            for part in re.split(r"\s+OR\s+|\s+and\s+", str(entry)):
+                if part.strip():
+                    names.add(part.strip())
+    return frozenset(names)
+
+
+PACK_DIMENSION_NAMES = _pack_dimension_names()
+
+
+def _suffix_unit(suffix: str) -> Optional[str]:
+    """QT16: the unit a name suffix spells, when it names a pack unit in
+    exactly one conversion group; else None (never guessed)."""
+    spelled = suffix.replace("_", " ")
+    hits = {group for group in PACK["unit_conversions"]
+            if _canonical_unit(spelled, group) is not None}
+    return spelled if len(hits) == 1 else None
+
+
+def _read_unit_suffixed_names(dimensions: dict,
+                              dimension_units: dict) -> tuple[dict, dict]:
+    """QT16: {"length_ft": 20} -> {"length": {"value": 20, "unit": "ft"}}.
+
+    Returns the dimensions to use and {sent_name: dimension_name} for each
+    name read. Anything that does not fit the rule is left exactly as sent.
+    """
+    out, read = dict(dimensions), {}
+    for key in list(dimensions):
+        name = str(key)
+        if name in PACK_DIMENSION_NAMES or "_" not in name:
+            continue
+        value = dimensions[key]
+        if isinstance(value, (dict, list, bool)) or value in (None, ""):
+            continue
+        parts = name.split("_")
+        for cut in range(len(parts) - 1, 0, -1):
+            base, suffix = "_".join(parts[:cut]), "_".join(parts[cut:])
+            if base not in PACK_DIMENSION_NAMES:
+                continue
+            unit = _suffix_unit(suffix)
+            if unit is None:
+                break
+            if base in dimensions or base in out:
+                raise ValidationError(
+                    f"dimension '{base}' was sent twice, as '{base}' and as "
+                    f"'{name}'; send it once, for example "
+                    f"\"{base}\": {{\"value\": \"{value}\", \"unit\": \"{unit}\"}}",
+                    name, value, "one value per dimension")
+            mapped = dimension_units.get(base)
+            if mapped not in (None, ""):
+                groups = [g for g in PACK["unit_conversions"]
+                          if _canonical_unit(unit, g) is not None]
+                if _canonical_unit(str(mapped), groups[0]) != _canonical_unit(unit, groups[0]):
+                    raise ValidationError(
+                        f"dimension '{name}' names unit '{unit}' but "
+                        f"dimension_units maps '{base}' to '{mapped}'; send one unit",
+                        name, value, "one unit per dimension")
+            out.pop(key)
+            out[base] = {"value": value, "unit": unit}
+            read[name] = base
+            break
+    return out, read
+
+
+def _unitless_names(dimensions: dict, dimension_units: dict) -> list:
+    """QT16: dimension names sent with no unit of their own or mapped."""
+    names = []
+    for name, entry in dimensions.items():
+        if isinstance(entry, dict):
+            if entry.get("unit") or dimension_units.get(name):
+                continue
+            raw = entry.get("value")
+        else:
+            if dimension_units.get(name):
+                continue
+            raw = entry
+        if isinstance(raw, str) and any(_split_number_unit(raw, g)
+                                        for g in PACK["unit_conversions"]):
+            continue
+        names.append(str(name))
+    return names
 
 
 def _dimension_unit_spellings(dimensions: dict, dimension_units: dict) -> list:
@@ -695,13 +792,29 @@ class QuantityTakeoffCore:
         return {"material_pack": deepcopy(PACK), "sha256": MATERIAL_PACK_SHA256}
 
     @staticmethod
-    def _normalize_unit_system(value: Any) -> str:
+    def _normalize_unit_system(value: Any, unitless: Optional[list] = None,
+                               mixed: bool = False) -> str:
         aliases = {"imperial": "imperial", "us": "imperial", "US": "imperial",
                    "si": "SI", "SI": "SI", "metric": "SI"}
         normalized = aliases.get(value)
+        if not normalized and isinstance(value, str):                   # QT16
+            normalized = {"imperial": "imperial", "us": "imperial",
+                          "si": "SI", "metric": "SI"}.get(value.strip().lower())
         if not normalized:
-            raise ValidationError("unit_system must be explicit", "unit_system", value,
-                                  "imperial|SI")
+            message = "unit_system must be explicit"
+            if value in (None, "") and mixed:                           # QT16
+                message += (": the dimensions mix imperial and SI units, so state "
+                            "unit_system \"imperial\" or \"SI\" on the item")
+            elif value in (None, "") and unitless:
+                shown = ", ".join(unitless[:6])
+                message += (f": no unit_system was stated and these dimensions carry "
+                            f"no unit: {shown}. Send each with its unit, for example "
+                            f"\"{unitless[0]}\": {{\"value\": \"20\", \"unit\": \"ft\"}}; "
+                            f"unit_system is then read from the units (or state "
+                            f"unit_system \"imperial\" or \"SI\" and still give each unit)")
+            elif value not in (None, ""):
+                message += ': use "imperial" or "SI"'
+            raise ValidationError(message, "unit_system", value, "imperial|SI")
         return normalized
 
     @staticmethod
@@ -802,18 +915,25 @@ class QuantityTakeoffCore:
         unit_system = unit_system or dimensions.get("unit_system")
         dimensions = {key: value for key, value in dimensions.items()
                       if key not in {"unit_system", "units", "values"}}
+        dimensions, names_read = _read_unit_suffixed_names(            # QT16
+            dimensions, dimension_units)
         basis = None
+        systems = set()
         if unit_system in (None, ""):                                  # QT12
             systems = {_unit_system_of(unit) for unit in
                        _dimension_unit_spellings(dimensions, dimension_units)} - {None}
             if len(systems) == 1:
                 unit_system, basis = systems.pop(), "dimension_units"
-        unit_system = self._normalize_unit_system(unit_system)
+        unit_system = self._normalize_unit_system(
+            unit_system, _unitless_names(dimensions, dimension_units),
+            mixed=len(systems) > 1)
         ctx = {"dimensions": dimensions, "dimension_units": dimension_units,
                "unit_system": unit_system, "measurement_source": measurement_source,
                "conversions": []}
         if basis:
             ctx["unit_system_basis"] = basis
+        if names_read:
+            ctx["dimension_names_read"] = names_read
         return ctx
 
     @staticmethod
@@ -1011,6 +1131,8 @@ class QuantityTakeoffCore:
             "geometry": {"unit_system": ctx["unit_system"],
                          **({"unit_system_basis": ctx["unit_system_basis"]}
                             if ctx.get("unit_system_basis") else {}),
+                         **({"dimension_names_read": dict(ctx["dimension_names_read"])}
+                            if ctx.get("dimension_names_read") else {}),
                          "measurement_source": ctx["measurement_source"],
                          "conversions": deepcopy(ctx["conversions"])},
             "source_ids": sorted(all_sources),
