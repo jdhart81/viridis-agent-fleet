@@ -1,6 +1,6 @@
 {
   "schema_version": "viridis.ghg.factor-packs.v1",
-  "pack_version": "2026.12.25-v0.4.0",
+  "pack_version": "2026.12.25-v0.5.0",
   "effective_as_of": "2026-12-25",
   "disclaimer": "Deterministic activity-data calculation only. Not assurance, legal, accounting, lifecycle-analysis, regulatory-compliance, or filing advice. Results cover only supplied activities and do not establish inventory completeness, organizational boundaries, materiality, or ESRS compliance.",
   "gwp_profile": {
@@ -97,7 +97,7 @@
     {
       "id": "epa-ghg-factor-hub-2024",
       "authority": "EPA 2024 GHG Emission Factors Hub",
-      "title": "Emission Factors for Greenhouse Gas Inventories, Tables 1, 2, 9, and 10",
+      "title": "Emission Factors for Greenhouse Gas Inventories, Tables 1, 2, 5, 9, and 10",
       "publisher": "United States Environmental Protection Agency",
       "date": "2024-06-05",
       "url": "https://www.epa.gov/system/files/documents/2024-02/ghg-emission-factors-hub-2024.pdf",
@@ -106,7 +106,7 @@
     {
       "id": "epa-ghg-factor-hub-2023",
       "authority": "EPA 2023 GHG Emission Factors Hub",
-      "title": "Emission Factors for Greenhouse Gas Inventories, Tables 1, 2, 9, and 10",
+      "title": "Emission Factors for Greenhouse Gas Inventories, Tables 1, 2, 5, 9, and 10",
       "publisher": "United States Environmental Protection Agency",
       "date": "2023-09-12",
       "url": "https://www.epa.gov/system/files/documents/2023-03/ghg_emission_factors_hub.pdf",
@@ -226,46 +226,6 @@
       "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "5.72", "ch4_fossil": "0.00027", "n2o": "0.00005"}},
       "source_id": "epa-ghg-factor-hub-2025",
       "source_ids": ["epa-ghg-factor-hub-2025", "ipcc-ar6-wgi-ch7-table-7-15"]
-    },
-    "epa_2025_mobile_gasoline_co2": {
-      "activity_type": "mobile_combustion_gasoline",
-      "unit": "gallon_us",
-      "region": "US",
-      "year": 2025,
-      "scope": "scope_1",
-      "category": "mobile_combustion",
-      "scope3_category": null,
-      "conversion_group": "volume_us_gallon",
-      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "8.78", "ch4_fossil": "0.00227", "n2o": "0.00001"}},
-      "applicability": {
-        "id": "epa_nonroad_four_stroke_gasoline_2025",
-        "requires": {
-          "mobile_source_class": "nonroad_four_stroke"
-        },
-        "description": "EPA Table 2 fuel CO2 plus Table 5 non-road four-stroke gasoline CH4/N2O. Other vehicle classes and model years are outside this MVP."
-      },
-      "source_id": "epa-ghg-factor-hub-2025",
-      "source_ids": ["epa-ghg-factor-hub-2025"]
-    },
-    "epa_2025_mobile_diesel_co2": {
-      "activity_type": "mobile_combustion_diesel",
-      "unit": "gallon_us",
-      "region": "US",
-      "year": 2025,
-      "scope": "scope_1",
-      "category": "mobile_combustion",
-      "scope3_category": null,
-      "conversion_group": "volume_us_gallon",
-      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21", "ch4_fossil": "0.00651", "n2o": "0.00017"}},
-      "applicability": {
-        "id": "epa_nonroad_diesel_2025",
-        "requires": {
-          "mobile_source_class": "nonroad"
-        },
-        "description": "EPA Table 2 fuel CO2 plus Table 5 non-road diesel CH4/N2O. Other vehicle classes and model years are outside this MVP."
-      },
-      "source_id": "epa-ghg-factor-hub-2025",
-      "source_ids": ["epa-ghg-factor-hub-2025"]
     },
     "epa_2025_onroad_diesel_co2": {
       "activity_type": "mobile_combustion_diesel",
@@ -1241,6 +1201,726 @@
       "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "mass_unit": "g", "mass_per_unit": {"co2": "55", "ch4_fossil": "0.0063", "n2o": "0.0011"}},
       "source_id": "epa-ghg-factor-hub-2023",
       "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15", "ghg-protocol-corporate-and-scope3"]
+    },
+    "epa_2025_ships_boats_gasoline": {
+      "activity_type": "mobile_combustion_gasoline",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2025,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "8.78", "ch4_fossil": "0.00227", "n2o": "0.00001"}},
+      "applicability": {
+        "id": "epa_2025_ships_boats_gasoline",
+        "requires": {
+          "mobile_source_class": "ships_boats"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Ships and Boats, gasoline (4 stroke)."
+      },
+      "source_id": "epa-ghg-factor-hub-2025",
+      "source_ids": ["epa-ghg-factor-hub-2025", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2025_agricultural_gasoline": {
+      "activity_type": "mobile_combustion_gasoline",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2025,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "8.78", "ch4_fossil": "0.00193", "n2o": "0.0012"}},
+      "applicability": {
+        "id": "epa_2025_agricultural_gasoline",
+        "requires": {
+          "mobile_source_class": "agricultural"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Agricultural Equipment, gasoline (4 stroke)."
+      },
+      "source_id": "epa-ghg-factor-hub-2025",
+      "source_ids": ["epa-ghg-factor-hub-2025", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2025_construction_mining_gasoline": {
+      "activity_type": "mobile_combustion_gasoline",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2025,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "8.78", "ch4_fossil": "0.00286", "n2o": "0.00148"}},
+      "applicability": {
+        "id": "epa_2025_construction_mining_gasoline",
+        "requires": {
+          "mobile_source_class": "construction_mining"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Construction/Mining Equipment, gasoline (4 stroke)."
+      },
+      "source_id": "epa-ghg-factor-hub-2025",
+      "source_ids": ["epa-ghg-factor-hub-2025", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2025_lawn_garden_gasoline": {
+      "activity_type": "mobile_combustion_gasoline",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2025,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "8.78", "ch4_fossil": "0.00302", "n2o": "0.0015"}},
+      "applicability": {
+        "id": "epa_2025_lawn_garden_gasoline",
+        "requires": {
+          "mobile_source_class": "lawn_garden"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Lawn and Garden Equipment, gasoline (4 stroke)."
+      },
+      "source_id": "epa-ghg-factor-hub-2025",
+      "source_ids": ["epa-ghg-factor-hub-2025", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2025_industrial_commercial_gasoline": {
+      "activity_type": "mobile_combustion_gasoline",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2025,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "8.78", "ch4_fossil": "0.00281", "n2o": "0.00157"}},
+      "applicability": {
+        "id": "epa_2025_industrial_commercial_gasoline",
+        "requires": {
+          "mobile_source_class": "industrial_commercial"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Industrial/Commercial Equipment, gasoline (4 stroke)."
+      },
+      "source_id": "epa-ghg-factor-hub-2025",
+      "source_ids": ["epa-ghg-factor-hub-2025", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2025_recreational_gasoline": {
+      "activity_type": "mobile_combustion_gasoline",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2025,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "8.78", "ch4_fossil": "0.00274", "n2o": "0.00149"}},
+      "applicability": {
+        "id": "epa_2025_recreational_gasoline",
+        "requires": {
+          "mobile_source_class": "recreational"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Recreational Equipment, gasoline (4 stroke)."
+      },
+      "source_id": "epa-ghg-factor-hub-2025",
+      "source_ids": ["epa-ghg-factor-hub-2025", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2025_ships_boats_diesel": {
+      "activity_type": "mobile_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2025,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21", "ch4_fossil": "0.00651", "n2o": "0.00017"}},
+      "applicability": {
+        "id": "epa_2025_ships_boats_diesel",
+        "requires": {
+          "mobile_source_class": "ships_boats"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Ships and Boats, diesel."
+      },
+      "source_id": "epa-ghg-factor-hub-2025",
+      "source_ids": ["epa-ghg-factor-hub-2025", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2025_agricultural_diesel": {
+      "activity_type": "mobile_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2025,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21", "ch4_fossil": "0.00126", "n2o": "0.00107"}},
+      "applicability": {
+        "id": "epa_2025_agricultural_diesel",
+        "requires": {
+          "mobile_source_class": "agricultural"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Agricultural Equipment, diesel equipment."
+      },
+      "source_id": "epa-ghg-factor-hub-2025",
+      "source_ids": ["epa-ghg-factor-hub-2025", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2025_construction_mining_diesel": {
+      "activity_type": "mobile_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2025,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21", "ch4_fossil": "0.00101", "n2o": "0.00094"}},
+      "applicability": {
+        "id": "epa_2025_construction_mining_diesel",
+        "requires": {
+          "mobile_source_class": "construction_mining"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Construction/Mining Equipment, diesel equipment."
+      },
+      "source_id": "epa-ghg-factor-hub-2025",
+      "source_ids": ["epa-ghg-factor-hub-2025", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2025_lawn_garden_diesel": {
+      "activity_type": "mobile_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2025,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21", "ch4_fossil": "0.00067", "n2o": "0.00049"}},
+      "applicability": {
+        "id": "epa_2025_lawn_garden_diesel",
+        "requires": {
+          "mobile_source_class": "lawn_garden"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Lawn and Garden Equipment, diesel."
+      },
+      "source_id": "epa-ghg-factor-hub-2025",
+      "source_ids": ["epa-ghg-factor-hub-2025", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2025_industrial_commercial_diesel": {
+      "activity_type": "mobile_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2025,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21", "ch4_fossil": "0.00043", "n2o": "0.00062"}},
+      "applicability": {
+        "id": "epa_2025_industrial_commercial_diesel",
+        "requires": {
+          "mobile_source_class": "industrial_commercial"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Industrial/Commercial Equipment, diesel."
+      },
+      "source_id": "epa-ghg-factor-hub-2025",
+      "source_ids": ["epa-ghg-factor-hub-2025", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2025_recreational_diesel": {
+      "activity_type": "mobile_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2025,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21", "ch4_fossil": "0.00073", "n2o": "0.00066"}},
+      "applicability": {
+        "id": "epa_2025_recreational_diesel",
+        "requires": {
+          "mobile_source_class": "recreational"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Recreational Equipment, diesel."
+      },
+      "source_id": "epa-ghg-factor-hub-2025",
+      "source_ids": ["epa-ghg-factor-hub-2025", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2024_ships_boats_gasoline": {
+      "activity_type": "mobile_combustion_gasoline",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "8.78", "ch4_fossil": "0.00226", "n2o": "0.00001"}},
+      "applicability": {
+        "id": "epa_2024_ships_boats_gasoline",
+        "requires": {
+          "mobile_source_class": "ships_boats"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Ships and Boats, gasoline (4 stroke)."
+      },
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2024_agricultural_gasoline": {
+      "activity_type": "mobile_combustion_gasoline",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "8.78", "ch4_fossil": "0.00194", "n2o": "0.00121"}},
+      "applicability": {
+        "id": "epa_2024_agricultural_gasoline",
+        "requires": {
+          "mobile_source_class": "agricultural"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Agricultural Equipment, gasoline (4 stroke)."
+      },
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2024_construction_mining_gasoline": {
+      "activity_type": "mobile_combustion_gasoline",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "8.78", "ch4_fossil": "0.00285", "n2o": "0.00147"}},
+      "applicability": {
+        "id": "epa_2024_construction_mining_gasoline",
+        "requires": {
+          "mobile_source_class": "construction_mining"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Construction/Mining Equipment, gasoline (4 stroke)."
+      },
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2024_lawn_garden_gasoline": {
+      "activity_type": "mobile_combustion_gasoline",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "8.78", "ch4_fossil": "0.003", "n2o": "0.00149"}},
+      "applicability": {
+        "id": "epa_2024_lawn_garden_gasoline",
+        "requires": {
+          "mobile_source_class": "lawn_garden"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Lawn and Garden Equipment, gasoline (4 stroke)."
+      },
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2024_industrial_commercial_gasoline": {
+      "activity_type": "mobile_combustion_gasoline",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "8.78", "ch4_fossil": "0.00274", "n2o": "0.00154"}},
+      "applicability": {
+        "id": "epa_2024_industrial_commercial_gasoline",
+        "requires": {
+          "mobile_source_class": "industrial_commercial"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Industrial/Commercial Equipment, gasoline (4 stroke)."
+      },
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2024_recreational_gasoline": {
+      "activity_type": "mobile_combustion_gasoline",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "8.78", "ch4_fossil": "0.00272", "n2o": "0.00148"}},
+      "applicability": {
+        "id": "epa_2024_recreational_gasoline",
+        "requires": {
+          "mobile_source_class": "recreational"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Recreational Equipment, gasoline (4 stroke)."
+      },
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2024_ships_boats_diesel": {
+      "activity_type": "mobile_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21", "ch4_fossil": "0.00641", "n2o": "0.00017"}},
+      "applicability": {
+        "id": "epa_2024_ships_boats_diesel",
+        "requires": {
+          "mobile_source_class": "ships_boats"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Ships and Boats, diesel."
+      },
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2024_agricultural_diesel": {
+      "activity_type": "mobile_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21", "ch4_fossil": "0.00127", "n2o": "0.00107"}},
+      "applicability": {
+        "id": "epa_2024_agricultural_diesel",
+        "requires": {
+          "mobile_source_class": "agricultural"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Agricultural Equipment, diesel equipment."
+      },
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2024_construction_mining_diesel": {
+      "activity_type": "mobile_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21", "ch4_fossil": "0.00101", "n2o": "0.00094"}},
+      "applicability": {
+        "id": "epa_2024_construction_mining_diesel",
+        "requires": {
+          "mobile_source_class": "construction_mining"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Construction/Mining Equipment, diesel equipment."
+      },
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2024_lawn_garden_diesel": {
+      "activity_type": "mobile_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21", "ch4_fossil": "0.00066", "n2o": "0.00049"}},
+      "applicability": {
+        "id": "epa_2024_lawn_garden_diesel",
+        "requires": {
+          "mobile_source_class": "lawn_garden"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Lawn and Garden Equipment, diesel."
+      },
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2024_industrial_commercial_diesel": {
+      "activity_type": "mobile_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21", "ch4_fossil": "0.00042", "n2o": "0.0006"}},
+      "applicability": {
+        "id": "epa_2024_industrial_commercial_diesel",
+        "requires": {
+          "mobile_source_class": "industrial_commercial"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Industrial/Commercial Equipment, diesel."
+      },
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2024_recreational_diesel": {
+      "activity_type": "mobile_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2024,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21", "ch4_fossil": "0.00073", "n2o": "0.00066"}},
+      "applicability": {
+        "id": "epa_2024_recreational_diesel",
+        "requires": {
+          "mobile_source_class": "recreational"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Recreational Equipment, diesel."
+      },
+      "source_id": "epa-ghg-factor-hub-2024",
+      "source_ids": ["epa-ghg-factor-hub-2024", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2023_ships_boats_gasoline": {
+      "activity_type": "mobile_combustion_gasoline",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "8.78", "ch4_fossil": "0.00225", "n2o": "0.00001"}},
+      "applicability": {
+        "id": "epa_2023_ships_boats_gasoline",
+        "requires": {
+          "mobile_source_class": "ships_boats"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Ships and Boats, gasoline (4 stroke)."
+      },
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2023_agricultural_gasoline": {
+      "activity_type": "mobile_combustion_gasoline",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "8.78", "ch4_fossil": "0.00193", "n2o": "0.0012"}},
+      "applicability": {
+        "id": "epa_2023_agricultural_gasoline",
+        "requires": {
+          "mobile_source_class": "agricultural"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Agricultural Equipment, gasoline (4 stroke)."
+      },
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2023_construction_mining_gasoline": {
+      "activity_type": "mobile_combustion_gasoline",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "8.78", "ch4_fossil": "0.00285", "n2o": "0.00147"}},
+      "applicability": {
+        "id": "epa_2023_construction_mining_gasoline",
+        "requires": {
+          "mobile_source_class": "construction_mining"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Construction/Mining Equipment, gasoline (4 stroke)."
+      },
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2023_lawn_garden_gasoline": {
+      "activity_type": "mobile_combustion_gasoline",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "8.78", "ch4_fossil": "0.00299", "n2o": "0.00149"}},
+      "applicability": {
+        "id": "epa_2023_lawn_garden_gasoline",
+        "requires": {
+          "mobile_source_class": "lawn_garden"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Lawn and Garden Equipment, gasoline (4 stroke)."
+      },
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2023_industrial_commercial_gasoline": {
+      "activity_type": "mobile_combustion_gasoline",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "8.78", "ch4_fossil": "0.00274", "n2o": "0.00154"}},
+      "applicability": {
+        "id": "epa_2023_industrial_commercial_gasoline",
+        "requires": {
+          "mobile_source_class": "industrial_commercial"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Industrial/Commercial Equipment, gasoline (4 stroke)."
+      },
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2023_recreational_gasoline": {
+      "activity_type": "mobile_combustion_gasoline",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "8.78", "ch4_fossil": "0.00287", "n2o": "0.0015"}},
+      "applicability": {
+        "id": "epa_2023_recreational_gasoline",
+        "requires": {
+          "mobile_source_class": "recreational"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Recreational Equipment, gasoline (4 stroke)."
+      },
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2023_ships_boats_diesel": {
+      "activity_type": "mobile_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21", "ch4_fossil": "0.00641", "n2o": "0.00017"}},
+      "applicability": {
+        "id": "epa_2023_ships_boats_diesel",
+        "requires": {
+          "mobile_source_class": "ships_boats"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Ships and Boats, diesel."
+      },
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2023_agricultural_diesel": {
+      "activity_type": "mobile_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21", "ch4_fossil": "0.00127", "n2o": "0.00107"}},
+      "applicability": {
+        "id": "epa_2023_agricultural_diesel",
+        "requires": {
+          "mobile_source_class": "agricultural"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Agricultural Equipment, diesel equipment."
+      },
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2023_construction_mining_diesel": {
+      "activity_type": "mobile_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21", "ch4_fossil": "0.00101", "n2o": "0.00094"}},
+      "applicability": {
+        "id": "epa_2023_construction_mining_diesel",
+        "requires": {
+          "mobile_source_class": "construction_mining"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Construction/Mining Equipment, diesel equipment."
+      },
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2023_lawn_garden_diesel": {
+      "activity_type": "mobile_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21", "ch4_fossil": "0.00067", "n2o": "0.00049"}},
+      "applicability": {
+        "id": "epa_2023_lawn_garden_diesel",
+        "requires": {
+          "mobile_source_class": "lawn_garden"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Lawn and Garden Equipment, diesel."
+      },
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2023_industrial_commercial_diesel": {
+      "activity_type": "mobile_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21", "ch4_fossil": "0.00041", "n2o": "0.0006"}},
+      "applicability": {
+        "id": "epa_2023_industrial_commercial_diesel",
+        "requires": {
+          "mobile_source_class": "industrial_commercial"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Industrial/Commercial Equipment, diesel."
+      },
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15"]
+    },
+    "epa_2023_recreational_diesel": {
+      "activity_type": "mobile_combustion_diesel",
+      "unit": "gallon_us",
+      "region": "US",
+      "year": 2023,
+      "scope": "scope_1",
+      "category": "mobile_combustion",
+      "scope3_category": null,
+      "conversion_group": "volume_us_gallon",
+      "co2e_or_gas_breakdown": {"kind": "gas_breakdown", "kg_per_unit": {"co2": "10.21", "ch4_fossil": "0.00073", "n2o": "0.00066"}},
+      "applicability": {
+        "id": "epa_2023_recreational_diesel",
+        "requires": {
+          "mobile_source_class": "recreational"
+        },
+        "description": "EPA Table 2 fuel CO2 plus Table 5 CH4/N2O for Recreational Equipment, diesel."
+      },
+      "source_id": "epa-ghg-factor-hub-2023",
+      "source_ids": ["epa-ghg-factor-hub-2023", "ipcc-ar6-wgi-ch7-table-7-15"]
     }
   }
 }
