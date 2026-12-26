@@ -32,7 +32,8 @@ QT15 Finishes (tile, flooring, trim, cabinets) use only sizes the caller
 QT16 A dimension named with its unit as a suffix ("length_ft": 20,
      "thickness_in": 4, "area_sq_ft": 500) is read as that dimension with
      that unit ({"value": 20, "unit": "ft"}) only when the name before the
-     suffix is a pack dimension, the full name is not, and the suffix names a
+     suffix is a pack dimension (required or optional), the full name is
+     not, and the suffix names a
      pack unit in exactly one conversion group. The same dimension sent both
      ways, or a mapped unit that disagrees, is refused, never picked. The
      names read are recorded in geometry.dimension_names_read. When
@@ -293,7 +294,8 @@ def _pack_dimension_names() -> frozenset:
     """QT16: every dimension name an assembly in the pack reads."""
     names = set()
     for assembly in PACK["assemblies"].values():
-        for entry in assembly.get("required_dimensions", []) or []:
+        for entry in ((assembly.get("required_dimensions") or [])
+                      + (assembly.get("optional_dimensions") or [])):
             for part in re.split(r"\s+OR\s+|\s+and\s+", str(entry)):
                 if part.strip():
                     names.add(part.strip())
