@@ -194,16 +194,16 @@ class GHGLedgerInvariants(unittest.TestCase):
             "unit": "gallon_us", "region": "US", "year": 2025,
         }])
         self.assertEqual(mobile_missing["inventory_status"], "indeterminate")
-        self.assertIn("mobile_source_class='nonroad_four_stroke'",
+        self.assertIn("mobile_source_class='construction_mining'",
                       mobile_missing["indeterminate"][0]["reason"])
         mobile = self.calculate([{
             "activity_type": "mobile_combustion_gasoline", "quantity": "1",
             "unit": "gallon_us", "region": "US", "year": 2025,
-            "mobile_source_class": "nonroad_four_stroke",
+            "mobile_source_class": "construction_mining",
         }])
         line = mobile["line_items"][0]
         self.assertEqual(line["factor"]["applicability"]["id"],
-                         "epa_nonroad_four_stroke_gasoline_2025")
+                         "epa_2025_construction_mining_gasoline")
         used_ids = {source["id"] for source in mobile["factor_pack"]["sources_used"]}
         self.assertIn(PACK["gwp_profile"]["source_id"], used_ids)
 

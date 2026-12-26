@@ -4,12 +4,12 @@ Deterministic greenhouse-gas inventory calculations for explicit Scope 1, 2,
 and 3 activity data. The serving path uses Python stdlib, `Decimal`, and one
 bundled factor pack—no inference, network lookup, paid API, or guessed factor.
 
-The bundled pack (version 2026.12.25-v0.4.0) covers a focused set: selected US
+The bundled pack (version 2026.12.25-v0.5.0) covers a focused set: selected US
 stationary and mobile fuels, two refrigerants, US electricity for the national
 total and all 27 EPA eGRID2023 subregions (`US-CAMX`, `US-NYUP`, ...), UK
 electricity, and starter Scope 3 Categories 1, 5, and 6. US fuels, business
 travel and landfilled waste use the EPA Emission Factors Hub edition of the
-activity year for 2023, 2024 and 2025 (non-road equipment: 2025 only). `year`
+activity year for 2023, 2024 and 2025. `year`
 is the year the activity took place: a factor dated that year is used as is; otherwise the
 latest bundled factor for the same activity type and region dated on or before
 it is used and both years are recorded on the line. A later factor is never

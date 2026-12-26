@@ -4,8 +4,9 @@ HE1 US fuels, travel and landfilled waste compute for 2023, 2024 and 2025, each
     from that year's edition, with that edition named as the source.
 HE2 The expected kg CO2e are worked out here from EPA's printed values and the
     AR6 GWPs, not read back from the pack.
-HE3 Non-road equipment stays 2025 only: the older editions' row labels could
-    not be read with certainty, so no value is guessed.
+HE3 Off-road fuel needs the kind of equipment, as EPA's Table 5 does. The old
+    words "nonroad" and "nonroad_four_stroke" gave the Ships and Boats rows for
+    every machine, so they now return the list of kinds and no number.
 HE4 A fuel name is read as a type only when it can mean one thing.
 """
 import sys
@@ -74,13 +75,54 @@ class HubEditions(unittest.TestCase):
             self.assertEqual(self.one(year, "waste_landfilled_mixed_msw", "short_ton")[0],
                              Decimal(table["waste"]) * 1000)
 
-    def test_he3_nonroad_is_not_guessed_for_older_years(self):
-        for kind, cls in (("mobile_combustion_diesel", "nonroad"),
-                          ("mobile_combustion_gasoline", "nonroad_four_stroke")):
-            for year in (2023, 2024):
-                result = self.calculate([{"activity_type": kind, "quantity": "1", "unit": "gallon_us",
-                                          "region": "US", "year": year, "mobile_source_class": cls}])
-                self.assertEqual(result["inventory_status"], "indeterminate", (kind, year))
+    def test_he3_offroad_equipment_by_kind(self):
+        # grams CH4, N2O per gallon as printed in Table 5: (gasoline 4 stroke, diesel)
+        table = {
+            2025: {"ships_boats": ("2.27", "0.01", "6.51", "0.17"),
+                   "agricultural": ("1.93", "1.20", "1.26", "1.07"),
+                   "construction_mining": ("2.86", "1.48", "1.01", "0.94"),
+                   "lawn_garden": ("3.02", "1.50", "0.67", "0.49"),
+                   "industrial_commercial": ("2.81", "1.57", "0.43", "0.62"),
+                   "recreational": ("2.74", "1.49", "0.73", "0.66")},
+            2024: {"ships_boats": ("2.26", "0.01", "6.41", "0.17"),
+                   "agricultural": ("1.94", "1.21", "1.27", "1.07"),
+                   "construction_mining": ("2.85", "1.47", "1.01", "0.94"),
+                   "lawn_garden": ("3.00", "1.49", "0.66", "0.49"),
+                   "industrial_commercial": ("2.74", "1.54", "0.42", "0.60"),
+                   "recreational": ("2.72", "1.48", "0.73", "0.66")},
+            2023: {"ships_boats": ("2.25", "0.01", "6.41", "0.17"),
+                   "agricultural": ("1.93", "1.20", "1.27", "1.07"),
+                   "construction_mining": ("2.85", "1.47", "1.01", "0.94"),
+                   "lawn_garden": ("2.99", "1.49", "0.67", "0.49"),
+                   "industrial_commercial": ("2.74", "1.54", "0.41", "0.60"),
+                   "recreational": ("2.87", "1.50", "0.73", "0.66")}}
+        for year, kinds in table.items():
+            for kind, (gc, gn, dc, dn) in kinds.items():
+                got = self.one(year, "mobile_combustion_gasoline", "gallon_us", mobile_source_class=kind)[0]
+                self.assertEqual(got, kg(("8780", gc, gn)), (year, kind, "gasoline"))
+                got = self.one(year, "mobile_combustion_diesel", "gallon_us", mobile_source_class=kind)[0]
+                self.assertEqual(got, kg(("10210", dc, dn)), (year, kind, "diesel"))
+        for old in ("nonroad", "nonroad_four_stroke", None):
+            result = self.calculate([{"activity_type": "mobile_combustion_diesel", "quantity": "1",
+                                      "unit": "gallon_us", "region": "US", "year": 2025,
+                                      "mobile_source_class": old}])
+            self.assertEqual(result["inventory_status"], "indeterminate")
+            for kind in ("on_road", *table[2025]):
+                self.assertIn(f"mobile_source_class='{kind}'", result["indeterminate"][0]["reason"])
+
+    def test_he5_factor_pack_lookup_teaches_the_retry(self):
+        listed = self.core.list_factor_packs()["region_years"]
+        for region, years in listed.items():
+            for year in years:
+                self.assertTrue(self.core.get_factor_pack(region, year)["factors"])
+        self.assertEqual(listed["US-CAMX"], [2023])
+        for region, year, said in (("US-CAMX", 2025, "retry with year=2023"),
+                                   ("UK", 2024, "UK is bundled for 2025"),
+                                   ("California", 2025, "bundled regions: ")):
+            with self.assertRaises(Exception) as caught:
+                self.core.get_factor_pack(region, year)
+            self.assertIn(said, str(caught.exception))
+            self.assertNotIn("retry with year=2025", str(caught.exception))
 
     def test_he1_every_factor_names_a_listed_source(self):
         listed = {source["id"] for source in PACK["sources"]}
