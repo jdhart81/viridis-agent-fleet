@@ -22,7 +22,7 @@
     "category": "AI Agent Trust Boundary Crossing",
     "severity": "high",
     "detection": {
-      "signature_regex": "(?:fetch|axios\\.(?:post|put|patch)|requests\\.(?:post|put|patch)|httpx\\.(?:post|put|patch))\\s*\\([^)]*\\b(?:url|target|endpoint|webhook|callback)\\b[^)]*(?:body|data|json|method:\\s*['\"](?:POST|PUT|PATCH))",
+      "signature_regex": "(?:fetch|axios\\.(?:post|put|patch)|requests\\.(?:post|put|patch)|httpx\\.(?:post|put|patch))\\s*\\([^)]{0,200}\\b(?:url|target|endpoint|webhook|callback)\\b[^)]{0,200}(?:body|data|json|method:\\s*['\"](?:POST|PUT|PATCH))",
       "exclude_regex": "(?:isAllowlistedHost|outboundAllowlist|egress_allowlist|assertAllowedDestination|assertNotPrivate|classifyData|safePost|safe_post)",
       "confidence": "medium",
       "corroboration": {
@@ -150,7 +150,7 @@
     "category": "AI Agent Trust Boundary Crossing",
     "severity": "critical",
     "detection": {
-      "signature_regex": "(?:^|[^.\\w/*])(?:eval|new\\s+Function|child_process\\.exec|child_process\\.execSync|os\\.system)\\s*\\(\\s*[^)]*\\b(?:result|output|response|content|body|next_action|plan|tool_)\\b",
+      "signature_regex": "(?:^|[^.\\w/*])(?:eval|new\\s+Function|child_process\\.exec|child_process\\.execSync|os\\.system)\\s*\\(\\s*[^)]{0,200}\\b(?:result|output|response|content|body|next_action|plan|tool_)\\b",
       "exclude_regex": "(?:DISPATCH_TABLE|action_handlers|ALLOWED_ACTIONS|allowed_actions|safe_dispatch|pattern\\.exec|matcher\\.exec|RegExp\\.prototype)",
       "confidence": "high",
       "corroboration": null
@@ -305,7 +305,7 @@
     "category": "AI Agent Trust Boundary Crossing",
     "severity": "critical",
     "detection": {
-      "signature_regex": "\\b(?:fetch|axios|httpx|got)(?:\\.(?:get|post|put|delete|request))?\\s*\\(\\s*[^)]*(?:url|target|endpoint|href|link)\\b",
+      "signature_regex": "\\b(?:fetch|axios|httpx|got)(?:\\.(?:get|post|put|delete|request))?\\s*\\(\\s*[^)]{0,200}(?:url|target|endpoint|href|link)\\b",
       "exclude_regex": "(?:assertSafeUrl|isPrivateIP|is_private_ip|reject_internal|ssrf_guard|validate_outbound_host|safeFetch|safe_fetch)",
       "confidence": "low",
       "corroboration": {
@@ -358,6 +358,123 @@
     "references": [
       "OWASP LLM07: Insecure Plugin Design",
       "MITRE ATLAS: AML.T0053 \u2014 LLM Plugin Compromise"
+    ]
+  },
+  {
+    "id": "VS-CODE-0001",
+    "title": "Shell command built from a value",
+    "category": "AI Agent Command Execution",
+    "severity": "critical",
+    "detection": {
+      "signature_regex": "(?m)\\bsubprocess\\.(?:run|Popen|call|check_call|check_output)\\s*\\(\\s*(?![rbf]?['\\\"][^'\\\"\\n{]*['\\\"]\\s*[,)])[^)\\n]{0,300}(?:\\n[^)\\n]{0,200}){0,6}?\\bshell\\s*=\\s*True",
+      "confidence": "high"
+    },
+    "mitigation": "Pass a fixed program and a list of arguments, and drop shell=True. If the model picks the action, map its choice to an allowlist of commands you wrote.",
+    "references": [
+      "CWE-78: OS Command Injection",
+      "OWASP LLM05: Improper Output Handling"
+    ]
+  },
+  {
+    "id": "VS-CODE-0002",
+    "title": "Untrusted field run as a command or as code",
+    "category": "AI Agent Command Execution",
+    "severity": "critical",
+    "detection": {
+      "signature_regex": "(?m)(?<![\\w.])(?:os\\.(?:system|popen)|eval|exec|(?:child_process\\.)?exec(?:Sync)?|new\\s+Function|vm\\.run\\w*)\\s*\\([^\\n)(]{0,80}?\\b(?:args|arguments|params|parameters|kwargs|tool_?input|tool_?args|tool_?call\\w*|model_?output|llm_?(?:output|response)|ai_?(?:output|response)|agent_?(?:output|response)|completion|response|request|req|input|payload|event|ctx|context)(?:\\.\\w+|\\[[^\\]\\n]{1,60}\\]|\\.get\\([^)\\n]{1,60}\\))",
+      "confidence": "high"
+    },
+    "mitigation": "Never run model output or a request field as code or as a shell command. Parse it as data and choose from an allowlist of actions.",
+    "references": [
+      "CWE-94: Code Injection",
+      "CWE-78: OS Command Injection",
+      "OWASP LLM05: Improper Output Handling"
+    ]
+  },
+  {
+    "id": "VS-CODE-0003",
+    "title": "Shell command built with text substitution",
+    "category": "AI Agent Command Execution",
+    "severity": "critical",
+    "detection": {
+      "signature_regex": "(?m)(?<![\\w.])(?:os\\.(?:system|popen)|(?:child_process\\.)?exec(?:Sync)?)\\s*\\(\\s*(?:[rb]*f['\\\"][^'\\\"\\n]{0,200}\\{|`[^`]{0,200}\\$\\{|['\\\"][^'\\\"\\n]{0,200}['\\\"]\\s*(?:\\+|%)\\s*\\w)",
+      "confidence": "high"
+    },
+    "mitigation": "Do not build shell commands from text. Use an argument list with a fixed program, and check each argument against an allowlist.",
+    "references": [
+      "CWE-78: OS Command Injection"
+    ]
+  },
+  {
+    "id": "VS-CODE-0004",
+    "title": "Database query built with text substitution",
+    "category": "AI Agent Injection",
+    "severity": "high",
+    "detection": {
+      "signature_regex": "(?mi)\\.(?:execute|executemany|executescript|query|raw|unsafe)\\s*\\(\\s*(?:[rb]*f(?:\\\"\\\"\\\"|'''|['\\\"])|`)\\s*(?:select|insert|update|delete|drop|alter|replace|with)\\b[^`]{0,400}?(?:\\$\\{|\\{)|\\.(?:execute|query|raw)\\s*\\(\\s*(?:\\\"(?:select|insert|update|delete)\\b[^\\\"\\n]{0,300}\\\"|'(?:select|insert|update|delete)\\b[^'\\n]{0,300}')\\s*(?:\\+|%\\s*[\\w(]|\\.format\\()",
+      "confidence": "high"
+    },
+    "mitigation": "Use query parameters: keep the SQL text fixed and pass values separately. Give the agent a read-only database role.",
+    "references": [
+      "CWE-89: SQL Injection"
+    ]
+  },
+  {
+    "id": "VS-CODE-0005",
+    "title": "File path taken from an untrusted field",
+    "category": "AI Agent File Access",
+    "severity": "high",
+    "detection": {
+      "signature_regex": "(?m)(?<![\\w.])(?:open(?!\\s*\\(\\s*args\\.)|(?:pathlib\\.)?Path(?!\\s*\\(\\s*args\\.)|shutil\\.(?:rmtree|copy|move)|os\\.(?:remove|unlink|rmdir)|(?:fs(?:\\.promises)?\\.)?(?:readFile|writeFile|unlink|rm|createReadStream)(?:Sync)?)\\s*\\(\\s*\\b(?:args|arguments|params|parameters|kwargs|tool_?input|tool_?args|tool_?call\\w*|model_?output|llm_?(?:output|response)|ai_?(?:output|response)|agent_?(?:output|response)|completion|response|request|req|input|payload|event|ctx|context)(?:\\.\\w+|\\[[^\\]\\n]{1,60}\\]|\\.get\\([^)\\n]{1,60}\\))",
+      "confidence": "medium",
+      "exclude_regex": "is_relative_to\\s*\\(|commonpath\\s*\\(|safe_join\\s*\\(|\\.startsWith\\s*\\(\\s*(?:root|base|allowed)"
+    },
+    "mitigation": "Resolve the path, then confirm it is still inside one folder you chose. Reject absolute paths, '..' and links that leave the folder.",
+    "references": [
+      "CWE-22: Path Traversal"
+    ]
+  },
+  {
+    "id": "VS-CODE-0006",
+    "title": "Web request to an address from an untrusted field",
+    "category": "AI Agent Trust Boundary Crossing",
+    "severity": "high",
+    "detection": {
+      "signature_regex": "(?m)\\b(?:requests|httpx|session|client|http|https|axios|aiohttp|got|urllib\\.request)\\.(?:get|post|put|patch|delete|head|request|urlopen|stream)\\s*\\(\\s*(?:['\\\"](?:GET|POST|PUT)['\\\"]\\s*,\\s*)?\\b(?:args|arguments|params|parameters|kwargs|tool_?input|tool_?args|tool_?call\\w*|model_?output|llm_?(?:output|response)|ai_?(?:output|response)|agent_?(?:output|response)|completion|response|request|req|input|payload|event|ctx|context)(?:\\.\\w+|\\[[^\\]\\n]{1,60}\\]|\\.get\\([^)\\n]{1,60}\\))|(?<![\\w.])fetch\\s*\\(\\s*\\b(?:args|arguments|params|parameters|kwargs|tool_?input|tool_?args|tool_?call\\w*|model_?output|llm_?(?:output|response)|ai_?(?:output|response)|agent_?(?:output|response)|completion|response|request|req|input|payload|event|ctx|context)(?:\\.\\w+|\\[[^\\]\\n]{1,60}\\]|\\.get\\([^)\\n]{1,60}\\))",
+      "confidence": "medium",
+      "exclude_regex": "assertSafeUrl|is_private\\b|isPrivateIP|ALLOWED_HOSTS|allowed_hosts|allowlist"
+    },
+    "mitigation": "Allow only hosts you listed. Resolve the name and refuse private, loopback and cloud metadata addresses, and check again after each redirect.",
+    "references": [
+      "CWE-918: Server-Side Request Forgery"
+    ]
+  },
+  {
+    "id": "VS-CODE-0007",
+    "title": "Unsafe loading of serialized data",
+    "category": "AI Agent Command Execution",
+    "severity": "high",
+    "detection": {
+      "signature_regex": "(?m)(?<![\\w.])(?:c?[pP]ickle|dill|marshal)\\.loads?\\s*\\(|(?<![\\w.])yaml\\.load\\s*\\((?![^)\\n]{0,200}(?:Safe|CSafe|Base)Loader)",
+      "confidence": "medium"
+    },
+    "mitigation": "Use JSON, or yaml.safe_load. Pickle can run code while loading, so never use it on data another party can change.",
+    "references": [
+      "CWE-502: Deserialization of Untrusted Data"
+    ]
+  },
+  {
+    "id": "VS-CODE-0008",
+    "title": "Certificate checks turned off",
+    "category": "AI Agent Transport Security",
+    "severity": "medium",
+    "detection": {
+      "signature_regex": "(?m)\\bverify\\s*=\\s*False\\b|rejectUnauthorized\\s*:\\s*false|_create_unverified_context\\s*\\(|NODE_TLS_REJECT_UNAUTHORIZED['\\\"\\]]*\\s*=\\s*['\\\"]?0",
+      "confidence": "high"
+    },
+    "mitigation": "Keep certificate checks on. For a private authority, add its certificate to the trust store.",
+    "references": [
+      "CWE-295: Improper Certificate Validation"
     ]
   }
 ]

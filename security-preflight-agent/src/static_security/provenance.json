@@ -7,5 +7,9 @@
     "maxwell/src/pow.ts": "594e58f248fa9cfc236b033b0cd54fb989e4032ead21ad809e867e387a489872"
   },
   "migration": "bounded Python rule evaluator; no scoring probabilities, theorem guarantees, raw snippets, envelope lookup, provider SDKs or network fetching",
-  "maxwell": "HELD: hosted Argon2id verifier is a SHA-256 scaffold"
+  "maxwell": "HELD: hosted Argon2id verifier is a SHA-256 scaffold",
+  "added_rules": {
+    "VS-TEXT-*": "written 2026-12-26 from the training half of public data (deepset/prompt-injections); no dataset text is copied here",
+    "VS-CODE-*": "written 2026-12-26; fixtures in tests/test_detection_rules.py"
+  }
 }

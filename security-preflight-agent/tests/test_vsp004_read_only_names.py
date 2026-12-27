@@ -255,4 +255,4 @@ def test_r8_fluxmail_regression():
 
 def test_r9_version():
     result = run(payload([("list_items", RO)]))
-    assert result["receipt"]["scanner"]["version"] == "1.5.0"
+    assert result["receipt"]["scanner"]["version"] == "1.6.0"

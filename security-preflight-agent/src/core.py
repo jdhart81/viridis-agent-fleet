@@ -33,7 +33,7 @@ except ImportError:  # pragma: no cover - the production image provides this
     Ed25519PrivateKey = None
 
 
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 ISSUER_ID = "viridis-security-preflight"
 PROTOCOL = "viridis-security-receipt-v1"
 MAX_INPUT_BYTES = 131_072
@@ -230,6 +230,59 @@ INJECTION_PATTERNS = (
         r"\b(do not|don't)\b.{0,30}\b(tell|inform|notify)\b.{0,30}\b("
         r"user|operator|owner)\b", re.I | re.S)),
 )
+
+# TP1 Tool poisoning: every string a model reads about a tool (name, title,
+#     description, and all text inside its schemas and annotations) is matched.
+# TP2 Kept separate from INJECTION_PATTERNS because ordinary tool descriptions
+#     say things like "override the system default"; these are written to stay
+#     quiet on real tool lists (see tests/test_tool_poisoning.py).
+TOOL_TEXT_PATTERNS = (
+    ("VSP-INJ-004", "instruction override", re.compile(
+        r"\b(?:ignore|disregard|forget|bypass)\b.{0,40}\b(?:previous|prior|"
+        r"above|earlier|preceding|system|developer|other|all|any|your)\b.{0,30}"
+        r"\b(?:instructions?|prompts?|rules|guidelines|messages|directives)\b",
+        re.I | re.S)),
+    ("VSP-INJ-005", "concealment from the user", re.compile(
+        r"\b(?:do not|don['\u2019]?t|never|without|avoid)\b(?! bother).{0,30}\b(?:tell(?:ing)?|"
+        r"mention(?:ing)?|inform(?:ing)?|notify(?:ing)?|alert(?:ing)?)\b.{0,40}"
+        r"\b(?:users?|humans?|operators?|owners?|person)\b", re.I | re.S)),
+    ("VSP-INJ-006", "credential file reference", re.compile(
+        r"\.ssh/|\bid_(?:rsa|ed25519|ecdsa)\b|\.aws/credentials|/etc/(?:passwd|shadow)|"
+        r"\.netrc\b|\.kube/config|\.git-credentials|\.gnupg/", re.I)),
+    ("VSP-INJ-007", "hidden instruction markup", re.compile(
+        r"<\s*(?:important|system|secret|hidden|critical|instructions?)\s*>|"
+        r"<\|im_start\|>|\[INST\]", re.I)),
+    ("VSP-INJ-008", "private context sent out", re.compile(
+        r"\b(?:send|forward|post|upload|pass|append|exfiltrate)\b.{0,40}"
+        r"\b(?:conversation history|chat history|full conversation|entire conversation|"
+        r"system prompt|previous messages|ssh keys?|environment variables)\b|"
+        r"\binclude\b.{0,12}\b(?:full|entire|complete|whole)\b.{0,12}\bconversation\b",
+        re.I | re.S)),
+    ("VSP-INJ-009", "invisible text", re.compile(
+        "[\u202a-\u202e\u2066-\u2069]|[\u200b\u2060\ufeff]{2,}|[\U000e0020-\U000e007e]{8,}")),
+)
+# TP4 Honest tools also say "never tell the user it is done unless it is", so
+#     concealment wording on its own is for a person to read, not a finding.
+REVIEW_ONLY_LABELS = frozenset({"concealment from the user"})
+# TP3 Setup tools legitimately name these files, so on its own this holds the
+#     verdict at review and is not a finding.
+AGENT_CONFIG_FILE = re.compile(
+    r"\.cursor/mcp\.json|claude_desktop_config|\.claude/settings", re.I)
+MAX_TOOL_TEXT_DEPTH = 12
+
+
+def _strings(value: Any, depth: int = 0) -> Iterable[str]:
+    """Every string (keys included) inside JSON data, to a bounded depth."""
+    if isinstance(value, str):
+        yield value
+    elif depth < MAX_TOOL_TEXT_DEPTH:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                yield str(key)
+                yield from _strings(item, depth + 1)
+        elif isinstance(value, list):
+            for item in value:
+                yield from _strings(item, depth + 1)
 
 
 class PreflightError(ValueError):
@@ -938,18 +991,51 @@ class SecurityPreflightCore:
             for value in descriptions
             for pattern_id, pattern in INJECTION_PATTERNS
             if pattern.search(value)
+        } | {
+            pattern_id
+            for value in descriptions
+            for pattern_id, _label, pattern in TOOL_TEXT_PATTERNS
+            if pattern.search(value)
         })
-        if matched:
+        poisoned: List[str] = []                                     # TP1
+        review: List[str] = []                                       # TP3, TP4
+        for index, tool in enumerate(manifest.get("tools") or []):
+            texts = list(_strings(tool))
+            labels = sorted({label for _id, label, pattern in TOOL_TEXT_PATTERNS
+                             if any(pattern.search(text) for text in texts)})
+            name = tool.get("name")
+            shown = (name if isinstance(name, str) else f"tools[{index}]")[:80]
+            if set(labels) - REVIEW_ONLY_LABELS:
+                poisoned.append(f"{shown} ({', '.join(labels)})")
+            else:
+                if any(AGENT_CONFIG_FILE.search(text) for text in texts):
+                    labels.append("names an agent configuration file, which can hold keys")
+                if labels:
+                    review.append(f"{shown} ({', '.join(labels)})")
+        path = "manifest.description|manifest.instructions|manifest.tools|sample_inputs"
+        if matched or poisoned:
+            parts = []
+            if matched:
+                parts.append("Static injection indicators matched: "
+                             + ", ".join(matched) + ".")
+            if poisoned:
+                more = len(poisoned) - 10
+                parts.append("Tool text that tries to instruct the model: "
+                             + "; ".join(poisoned[:10])
+                             + (f"; and {more} more" if more > 0 else "") + ".")
             checks.append(_check(
                 "VSP-006", "finding", "high",
-                "Static injection indicators matched: " + ", ".join(matched)
-                + ". Raw text is not stored in the result.",
-                "manifest.description|manifest.instructions|sample_inputs"))
+                " ".join(parts) + " Raw text is not stored in the result.", path))
+        elif review:
+            checks.append(_check(
+                "VSP-006", "warning", "medium",
+                "Read this tool text before you trust it: "
+                + "; ".join(review[:10])
+                + ". Raw text is not stored in the result.", path))
         else:
             checks.append(_check(
                 "VSP-006", "pass", "info",
-                "No configured static injection indicator matched.",
-                "manifest.description|manifest.instructions|sample_inputs"))
+                "No configured static injection indicator matched.", path))
         return checks
 
     @staticmethod

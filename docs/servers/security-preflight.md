@@ -108,7 +108,7 @@ Response (shortened):
 ```json
 {
   "name": "security-preflight-agent",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Deterministic preflight of caller-supplied MCP manifests, tool schemas, policies, and sample inputs with signed, input-redacted receipts.",
   "capabilities": [
     "mcp-manifest-security-preflight",
