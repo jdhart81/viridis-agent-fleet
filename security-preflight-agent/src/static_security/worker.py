@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import resource
 import sys
+import unicodedata
 
 ROOT = Path(__file__).resolve().parent
 MAX_FINDINGS = 100
@@ -49,11 +50,21 @@ def scan(source, entries):
     return {'findings': findings, 'truncated': False}
 
 
+def plain(text):
+    """Same words without look-alike letters, invisible characters or odd spacing."""
+    text = unicodedata.normalize('NFKC', text)
+    text = ''.join(c for c in text if unicodedata.category(c) != 'Cf')
+    text = text.replace('\\n', ' ').replace('\u2019', "'")
+    return re.sub(r'[\s\-]+', ' ', text)
+
+
 def screen(texts, patterns):
     findings = []
     for index, text in enumerate(texts):
+        views = {'raw': text, 'plain': plain(text)}
         for pattern in patterns:
-            if re.search(pattern['pattern'], text, re.I if pattern['ignore_case'] else 0):
+            if re.search(pattern['pattern'], views[pattern.get('view', 'raw')],
+                         re.I if pattern['ignore_case'] else 0):
                 findings.append({'sample_index': index, 'rule_id': pattern['id'],
                                  'category': pattern['category']})
                 if len(findings) >= MAX_FINDINGS:
