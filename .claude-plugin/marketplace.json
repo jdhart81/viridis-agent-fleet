@@ -8,6 +8,11 @@
       "name": "viridis-agent-reliability",
       "source": "./plugins/viridis-agent-reliability",
       "description": "Inspect agent service scope and filtered security receipts."
+    },
+    {
+      "name": "mcp-listing-check",
+      "source": "./plugins/mcp-listing-check",
+      "description": "Check your MCP server against the published Claude and ChatGPT listing rules, find why it was rejected, and scan its tools for security warning signs."
     }
   ],
   "metadata": {

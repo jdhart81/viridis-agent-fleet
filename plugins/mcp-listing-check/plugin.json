@@ -1,0 +1,28 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "mcp-listing-check",
+  "displayName": "MCP Listing Check",
+  "description": "Check your MCP server against the published Claude and ChatGPT listing rules, find why it was rejected, and scan its tools for security warning signs.",
+  "version": "1.0.0",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Is my MCP server ready to submit to the Claude directory?",
+    "My ChatGPT app was rejected because the annotations don't match. What do I change?",
+    "Check my MCP tool descriptions for hidden instructions"
+  ],
+  "author": {
+    "name": "Viridis Security",
+    "url": "https://viridis-security.com"
+  },
+  "homepage": "https://viridis-security.com/listing-ready",
+  "repository": "https://github.com/jdhart81/viridis-agent-fleet",
+  "license": "Apache-2.0",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "claude-connector",
+    "chatgpt-app",
+    "tool-annotations",
+    "security"
+  ]
+}
