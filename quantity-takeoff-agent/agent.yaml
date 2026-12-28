@@ -1,5 +1,5 @@
 name: "quantity-takeoff-agent"
-version: "0.1.0"
+version: "0.2.0"
 description: "Deterministic, auditable construction material takeoff engine"
 pillar: "revenue"
 role: "revenue · construction"
@@ -17,8 +17,8 @@ capabilities:
   inputs: ["typed geometry", "SmartScale measurement payload", "ProtoGen CAD dimensions", "explicit waste override"]
   outputs: ["net quantities", "waste-adjusted exact quantities", "purchase quantities", "trade rollups", "audit digest", "notary payload"]
 reference_data:
-  path: "data/material_pack.v0.1.0.json"
-  effective_as_of: "2026-07-13"
+  path: "data/material_pack.v0.2.0.json"
+  effective_as_of: "2026-12-24"
 thesis_connection: |
   Built-environment decarbonization starts with honest material math:
   locked waste factors + purchase rounding make takeoffs auditable, the

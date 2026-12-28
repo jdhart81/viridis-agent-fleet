@@ -28,7 +28,10 @@ def test_rm1_every_listing_is_complete():
         data = entry["data"]
         assert data["icons"][0]["src"].endswith("/" + icon.name)
         assert 0 < len(data["title"]) <= 100
-        assert data["websiteUrl"].endswith(f"/docs/servers/{short}.md")
+        if short in rm.WEBSITES:
+            assert data["websiteUrl"].startswith("https://viridisconservation.com/plugins#plugin-")
+        else:
+            assert data["websiteUrl"].endswith(f"/docs/servers/{short}.md")
         assert (ROOT / "docs" / "servers" / f"{short}.md").exists()
 
 
@@ -41,7 +44,10 @@ def test_rm2_listing_version_is_the_hosted_release():
         if entry["short"] in rm.SELF_VERSIONED:                       # RM8
             assert data["version"] == release == rm.agent_release(entry)
             continue
-        assert data["version"] == rm.hosted_version(release)
+        if entry["short"] in rm.HOSTED_ONLY:                          # RM10
+            assert data["version"] == release == rm.HOSTED_ONLY[entry["short"]]
+            continue
+        assert data["version"] == rm.hosted_version(release, rm.REVISION.get(entry["short"], 0))
         assert rm._semver(data["version"]) > rm._semver(release)
         assert "+" not in data["version"]          # build metadata does not sort
 

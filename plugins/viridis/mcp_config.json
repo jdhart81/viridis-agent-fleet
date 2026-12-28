@@ -1,0 +1,28 @@
+{
+  "mcpServers": {
+    "carbon-footprint": {
+      "serverUrl": "https://mcp.viridisconservation.com/directory/ghg-ledger/mcp"
+    },
+    "climate-rules": {
+      "serverUrl": "https://mcp.viridisconservation.com/directory/regulatory-radar/mcp"
+    },
+    "climate-report": {
+      "serverUrl": "https://mcp.viridisconservation.com/directory/disclosure-compiler/mcp"
+    },
+    "tax-credits": {
+      "serverUrl": "https://mcp.viridisconservation.com/directory/taxcredit-engine/mcp"
+    },
+    "material-takeoff": {
+      "serverUrl": "https://mcp.viridisconservation.com/directory/quantity-takeoff/mcp"
+    },
+    "habitat": {
+      "serverUrl": "https://mcp.viridisconservation.com/directory/habitat/mcp"
+    },
+    "security-check": {
+      "serverUrl": "https://mcp.viridisconservation.com/directory/security-check/mcp"
+    },
+    "vergecommon": {
+      "serverUrl": "https://vergecommon.com/mcp"
+    }
+  }
+}

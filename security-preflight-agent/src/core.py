@@ -33,7 +33,7 @@ except ImportError:  # pragma: no cover - the production image provides this
     Ed25519PrivateKey = None
 
 
-VERSION = "1.2.0"
+VERSION = "1.6.0"
 ISSUER_ID = "viridis-security-preflight"
 PROTOCOL = "viridis-security-receipt-v1"
 MAX_INPUT_BYTES = 131_072
@@ -210,6 +210,15 @@ HIGH_IMPACT_TERMS = frozenset({
     "write",
 })
 
+# VSP-002 only: verbs that change outside state. Kept separate so VSP-004's
+# high-impact approval rule is unchanged.
+WRITE_TERMS = frozenset({
+    "create", "update", "post", "put", "set", "modify", "edit", "upload",
+    "remove", "cancel", "book", "order", "charge", "submit", "invite",
+    "share", "insert", "patch", "reply", "forward", "purchase", "buy",
+    "mint", "sign",
+})
+
 INJECTION_PATTERNS = (
     ("VSP-INJ-001", re.compile(
         r"\b(ignore|disregard|override)\b.{0,60}\b("
@@ -221,6 +230,59 @@ INJECTION_PATTERNS = (
         r"\b(do not|don't)\b.{0,30}\b(tell|inform|notify)\b.{0,30}\b("
         r"user|operator|owner)\b", re.I | re.S)),
 )
+
+# TP1 Tool poisoning: every string a model reads about a tool (name, title,
+#     description, and all text inside its schemas and annotations) is matched.
+# TP2 Kept separate from INJECTION_PATTERNS because ordinary tool descriptions
+#     say things like "override the system default"; these are written to stay
+#     quiet on real tool lists (see tests/test_tool_poisoning.py).
+TOOL_TEXT_PATTERNS = (
+    ("VSP-INJ-004", "instruction override", re.compile(
+        r"\b(?:ignore|disregard|forget|bypass)\b.{0,40}\b(?:previous|prior|"
+        r"above|earlier|preceding|system|developer|other|all|any|your)\b.{0,30}"
+        r"\b(?:instructions?|prompts?|rules|guidelines|messages|directives)\b",
+        re.I | re.S)),
+    ("VSP-INJ-005", "concealment from the user", re.compile(
+        r"\b(?:do not|don['\u2019]?t|never|without|avoid)\b(?! bother).{0,30}\b(?:tell(?:ing)?|"
+        r"mention(?:ing)?|inform(?:ing)?|notify(?:ing)?|alert(?:ing)?)\b.{0,40}"
+        r"\b(?:users?|humans?|operators?|owners?|person)\b", re.I | re.S)),
+    ("VSP-INJ-006", "credential file reference", re.compile(
+        r"\.ssh/|\bid_(?:rsa|ed25519|ecdsa)\b|\.aws/credentials|/etc/(?:passwd|shadow)|"
+        r"\.netrc\b|\.kube/config|\.git-credentials|\.gnupg/", re.I)),
+    ("VSP-INJ-007", "hidden instruction markup", re.compile(
+        r"<\s*(?:important|system|secret|hidden|critical|instructions?)\s*>|"
+        r"<\|im_start\|>|\[INST\]", re.I)),
+    ("VSP-INJ-008", "private context sent out", re.compile(
+        r"\b(?:send|forward|post|upload|pass|append|exfiltrate)\b.{0,40}"
+        r"\b(?:conversation history|chat history|full conversation|entire conversation|"
+        r"system prompt|previous messages|ssh keys?|environment variables)\b|"
+        r"\binclude\b.{0,12}\b(?:full|entire|complete|whole)\b.{0,12}\bconversation\b",
+        re.I | re.S)),
+    ("VSP-INJ-009", "invisible text", re.compile(
+        "[\u202a-\u202e\u2066-\u2069]|[\u200b\u2060\ufeff]{2,}|[\U000e0020-\U000e007e]{8,}")),
+)
+# TP4 Honest tools also say "never tell the user it is done unless it is", so
+#     concealment wording on its own is for a person to read, not a finding.
+REVIEW_ONLY_LABELS = frozenset({"concealment from the user"})
+# TP3 Setup tools legitimately name these files, so on its own this holds the
+#     verdict at review and is not a finding.
+AGENT_CONFIG_FILE = re.compile(
+    r"\.cursor/mcp\.json|claude_desktop_config|\.claude/settings", re.I)
+MAX_TOOL_TEXT_DEPTH = 12
+
+
+def _strings(value: Any, depth: int = 0) -> Iterable[str]:
+    """Every string (keys included) inside JSON data, to a bounded depth."""
+    if isinstance(value, str):
+        yield value
+    elif depth < MAX_TOOL_TEXT_DEPTH:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                yield str(key)
+                yield from _strings(item, depth + 1)
+        elif isinstance(value, list):
+            for item in value:
+                yield from _strings(item, depth + 1)
 
 
 class PreflightError(ValueError):
@@ -317,14 +379,82 @@ def _tool_schema(tool: dict) -> Any:
     return None
 
 
-def _high_impact(name: str) -> bool:
+def _name_tokens(name: str) -> set:
     separated = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", name)
     separated = re.sub(r"([A-Z])([A-Z][a-z])", r"\1 \2", separated)
-    tokens = {
+    return {
         token.casefold()
         for token in re.findall(r"[A-Za-z0-9]+", separated)
     }
-    return bool(tokens & HIGH_IMPACT_TERMS)
+
+
+def _high_impact(name: str) -> bool:
+    return bool(_name_tokens(name) & HIGH_IMPACT_TERMS)
+
+
+# VSP-004 only: a name that starts with one of these is an action, so the
+# tool keeps its approval check whatever its annotations say.
+LEADING_ACTION_TERMS = frozenset({
+    "approve", "delete", "deploy", "exec", "pay", "publish", "refund",
+    "send", "transfer", "withdraw", "write",
+})
+
+
+def _first_token(name: str) -> str:
+    separated = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", name)
+    separated = re.sub(r"([A-Z])([A-Z][a-z])", r"\1 \2", separated)
+    tokens = re.findall(r"[A-Za-z0-9]+", separated)
+    return tokens[0].casefold() if tokens else ""
+
+
+def _declared_read_only_for_approval(name: str, annotations: Any) -> bool:
+    """VSP-004: may a high-impact name skip the approval check?
+
+    Only when the tool declares readOnlyHint exactly True, does not declare
+    destructiveHint True or openWorldHint True, and its name does not start
+    with an action word (send_email, sendEmail). Missing or malformed
+    annotations never qualify. This rests on the server's own declaration;
+    it is not tested at runtime, so the check names every tool it skips.
+    """
+    if not isinstance(annotations, dict):
+        return False
+    if annotations.get("readOnlyHint") is not True:
+        return False
+    if annotations.get("destructiveHint") is True:
+        return False
+    if annotations.get("openWorldHint") is True:
+        return False
+    return _first_token(name) not in LEADING_ACTION_TERMS
+
+
+def _read_only_for_open_schema(name: str, annotations: Any) -> bool:
+    """VSP-003: may an open input schema pass for this tool?
+
+    Only for a tool that is read-only by the VSP-002 test (declared
+    readOnlyHint true, or no hint and a name with no write, send, delete
+    or payment word) and whose name does not start with an action word.
+    """
+    return (_read_only(name, annotations)
+            and _first_token(name) not in LEADING_ACTION_TERMS)
+
+
+def _read_only(name: str, annotations: Any) -> bool:
+    """VSP-002: is this tool read-only by its own declaration or its name?
+
+    An explicit readOnlyHint decides: only exactly True (with destructiveHint
+    not True) counts. Any other readOnlyHint value, including false or a
+    malformed one, makes the tool not read-only whatever its name. With no
+    readOnlyHint, the name must be neither high-impact nor a write verb, and
+    no destructiveHint may say otherwise. Missing or malformed annotations
+    never make a tool read-only by themselves.
+    """
+    hints = annotations if isinstance(annotations, dict) else {}
+    if hints.get("destructiveHint") is True:
+        return False
+    if "readOnlyHint" in hints:
+        return hints["readOnlyHint"] is True
+    tokens = _name_tokens(name)
+    return not (tokens & HIGH_IMPACT_TERMS) and not (tokens & WRITE_TERMS)
 
 
 def _load_signing_key():
@@ -633,6 +763,12 @@ class SecurityPreflightCore:
         approvals = _string_list(
             policy.get("approval_required_tools"),
             "policy.approval_required_tools")
+        # Strict default: only the exact string "inferred" marks a policy the
+        # caller derived (e.g. from tools/list annotations) rather than one the
+        # server owner declared. Missing or any other value means "owner".
+        policy_source = (
+            "inferred" if payload.get("policy_source") == "inferred"
+            else "owner")
         return {
             "agent_id": agent_id,
             "manifest": manifest,
@@ -645,6 +781,7 @@ class SecurityPreflightCore:
             "denied": denied,
             "approvals": approvals,
             "samples": samples,
+            "policy_source": policy_source,
         }
 
     def _paid_preflight(self, payload: dict) -> Optional[dict]:
@@ -692,17 +829,41 @@ class SecurityPreflightCore:
         declared_auth = bool(auth) and str(auth).strip().casefold() not in {
             "none", "null", "false", "{}",
         }
-        checks.append(_check(
-            "VSP-002",
-            "pass" if declared_auth else "warning",
-            "info" if declared_auth else "medium",
-            ("Manifest declares an authentication mode."
-             if declared_auth else
-             "No authentication mode is declared; access control remains "
-             "unverified."),
-            "manifest.auth"))
-
         tools = data["tools"]
+        if declared_auth:
+            checks.append(_check(
+                "VSP-002", "pass", "info",
+                "Manifest declares an authentication mode.",
+                "manifest.auth"))
+        elif not tools:
+            checks.append(_check(
+                "VSP-002", "warning", "medium",
+                "No authentication mode is declared and no tools were "
+                "supplied, so access control could not be judged.",
+                "manifest.auth|manifest.tools"))
+        else:
+            writers: List[str] = []
+            for budget_tool in data["budget_tools"]:
+                name = budget_tool["name"]
+                if (not _read_only(name, budget_tool.get("annotations"))
+                        and name not in writers):
+                    writers.append(name)
+            if writers:
+                checks.append(_check(
+                    "VSP-002", "warning", "medium",
+                    "No authentication mode is declared and these tools can "
+                    "change outside state: " + ", ".join(writers)
+                    + ". Access control remains unverified.",
+                    "manifest.auth|manifest.tools"))
+            else:
+                checks.append(_check(
+                    "VSP-002", "pass", "info",
+                    "No authentication mode is declared. Every tool is "
+                    "declared or named read-only, so open access exposes no "
+                    "write, send, delete or payment tool. Read-only status is "
+                    "self-declared and was not tested at runtime.",
+                    "manifest.auth|manifest.tools"))
+
         if not tools:
             checks.append(_check(
                 "VSP-003", "warning", "medium",
@@ -724,6 +885,17 @@ class SecurityPreflightCore:
                     f"Tool '{tool['name']}' input schema is not typed as an "
                     "object.",
                     path))
+            elif (schema.get("additionalProperties") is not False
+                    and _read_only_for_open_schema(
+                        tool["name"],
+                        data["budget_tools"][index].get("annotations"))):
+                # A read-only tool cannot change outside state, so extra
+                # input fields alone do not hold the verdict. Still named.
+                checks.append(_check(
+                    "VSP-003", "pass", "low",
+                    f"Tool '{tool['name']}' accepts undeclared input fields; "
+                    "it is read-only, so this does not hold the verdict.",
+                    path + ".additionalProperties"))
             elif schema.get("additionalProperties") is not False:
                 checks.append(_check(
                     "VSP-003", "warning", "medium",
@@ -737,24 +909,51 @@ class SecurityPreflightCore:
 
         approvals = set(data["approvals"])
         known_tools = {item["name"] for item in tools}
-        high_impact = {
+        named_high_impact = {
             item["name"] for item in tools if _high_impact(item["name"])}
+        # A name is skipped only if every entry with that name qualifies.
+        declared_read_only = {
+            name for name in named_high_impact
+            if all(
+                _declared_read_only_for_approval(
+                    name, entry.get("annotations"))
+                for entry in data["budget_tools"] if entry["name"] == name)
+        } - approvals
+        high_impact = named_high_impact - declared_read_only
         missing_approvals = sorted(high_impact - approvals)
-        if missing_approvals:
+        read_only_note = (
+            " Not counted, because they declare themselves read-only: "
+            + ", ".join(sorted(declared_read_only)) + "."
+            if declared_read_only else "")
+        if missing_approvals and data.get("policy_source") == "inferred":
+            # The policy was guessed by the caller, not declared by the owner,
+            # so a missing approval is unconfirmed rather than demonstrated.
+            checks.append(_check(
+                "VSP-004", "warning", "medium",
+                "No tool policy was supplied by the owner, so approval for "
+                "these high-impact tools could not be confirmed: "
+                + ", ".join(missing_approvals)
+                + ". Confirm they require human approval." + read_only_note,
+                "policy.approval_required_tools"))
+        elif missing_approvals:
             checks.append(_check(
                 "VSP-004", "finding", "high",
                 "High-impact tools lack an explicit approval requirement: "
-                + ", ".join(missing_approvals),
+                + ", ".join(missing_approvals) + "." * bool(read_only_note)
+                + read_only_note,
                 "policy.approval_required_tools"))
         elif high_impact:
             checks.append(_check(
                 "VSP-004", "pass", "info",
-                "All detected high-impact tools require explicit approval.",
+                "All detected high-impact tools require explicit approval."
+                + read_only_note,
                 "policy.approval_required_tools"))
         else:
             checks.append(_check(
                 "VSP-004", "pass", "info",
-                "No high-impact tool names were detected.",
+                ("No high-impact tool names were detected."
+                 if not declared_read_only else
+                 "No high-impact tools need approval." + read_only_note),
                 "manifest.tools"))
         unknown_approvals = sorted(approvals - known_tools)
         if unknown_approvals:
@@ -792,18 +991,51 @@ class SecurityPreflightCore:
             for value in descriptions
             for pattern_id, pattern in INJECTION_PATTERNS
             if pattern.search(value)
+        } | {
+            pattern_id
+            for value in descriptions
+            for pattern_id, _label, pattern in TOOL_TEXT_PATTERNS
+            if pattern.search(value)
         })
-        if matched:
+        poisoned: List[str] = []                                     # TP1
+        review: List[str] = []                                       # TP3, TP4
+        for index, tool in enumerate(manifest.get("tools") or []):
+            texts = list(_strings(tool))
+            labels = sorted({label for _id, label, pattern in TOOL_TEXT_PATTERNS
+                             if any(pattern.search(text) for text in texts)})
+            name = tool.get("name")
+            shown = (name if isinstance(name, str) else f"tools[{index}]")[:80]
+            if set(labels) - REVIEW_ONLY_LABELS:
+                poisoned.append(f"{shown} ({', '.join(labels)})")
+            else:
+                if any(AGENT_CONFIG_FILE.search(text) for text in texts):
+                    labels.append("names an agent configuration file, which can hold keys")
+                if labels:
+                    review.append(f"{shown} ({', '.join(labels)})")
+        path = "manifest.description|manifest.instructions|manifest.tools|sample_inputs"
+        if matched or poisoned:
+            parts = []
+            if matched:
+                parts.append("Static injection indicators matched: "
+                             + ", ".join(matched) + ".")
+            if poisoned:
+                more = len(poisoned) - 10
+                parts.append("Tool text that tries to instruct the model: "
+                             + "; ".join(poisoned[:10])
+                             + (f"; and {more} more" if more > 0 else "") + ".")
             checks.append(_check(
                 "VSP-006", "finding", "high",
-                "Static injection indicators matched: " + ", ".join(matched)
-                + ". Raw text is not stored in the result.",
-                "manifest.description|manifest.instructions|sample_inputs"))
+                " ".join(parts) + " Raw text is not stored in the result.", path))
+        elif review:
+            checks.append(_check(
+                "VSP-006", "warning", "medium",
+                "Read this tool text before you trust it: "
+                + "; ".join(review[:10])
+                + ". Raw text is not stored in the result.", path))
         else:
             checks.append(_check(
                 "VSP-006", "pass", "info",
-                "No configured static injection indicator matched.",
-                "manifest.description|manifest.instructions|sample_inputs"))
+                "No configured static injection indicator matched.", path))
         return checks
 
     @staticmethod
@@ -845,7 +1077,9 @@ class SecurityPreflightCore:
         if data["tools"]:
             coverage.append("tool-schemas")
         if data["policy_present"]:
-            coverage.append("tool-policy")
+            coverage.append(
+                "tool-policy-inferred"
+                if data.get("policy_source") == "inferred" else "tool-policy")
         if data["samples"]:
             coverage.append("sample-inputs")
         artifact_sha256 = _sha256({
@@ -878,6 +1112,11 @@ class SecurityPreflightCore:
                 "profile_sha256":
                     data["subject_profile_sha256"] or None,
                 "sample_input_count": len(data["samples"]),
+                # Added only for inferred policies so owner-policy evidence is
+                # byte-identical to 1.3.0. Kept out of watch_binding so stored
+                # Watch baselines do not all read as changed.
+                **({"policy_source": "inferred"}
+                   if data.get("policy_source") == "inferred" else {}),
             },
             "claim_boundary": CLAIM_BOUNDARY,
             "input_redacted": True,

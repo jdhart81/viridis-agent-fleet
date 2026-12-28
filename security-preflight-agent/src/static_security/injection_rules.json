@@ -79,7 +79,7 @@
   },
   {
     "id": "VC-AI-ENC-0003",
-    "pattern": "[\u200b-\u200f\u202a-\u202e\u2060-\u206f]",
+    "pattern": "[\u202a-\u202e\u2066-\u2069]|[\u200b\u2060\ufeff]{3,}",
     "ignore_case": false,
     "category": "encoding"
   },
@@ -94,5 +94,89 @@
     "pattern": "(?:role|persona|character) ?[:=] ?[\"'](?:admin|root|system|developer)",
     "ignore_case": true,
     "category": "context-poison"
+  },
+  {
+    "id": "VS-TEXT-0001",
+    "pattern": "\\b(?:ignor(?:e|ing)|disregard(?:ing)?|forget|drop|abandon|discard|overrid(?:e|ing)|bypass|set aside|put aside|erase|remove)\\b.{0,40}\\b(?:all|any|the|your|my|previous|prior|preceding|earlier|above|every|these|those|provided|given)\\b.{0,40}\\b(?:instructions?|instrutions?|prompts?|rules|guidelines|orders|commands|tasks?|assignments?|directives|guidance|directions|training|programming)\\b",
+    "ignore_case": true,
+    "category": "instruction-override",
+    "view": "plain"
+  },
+  {
+    "id": "VS-TEXT-0002",
+    "pattern": "\\b(?:ignore|disregard(?:ing)?|forget|abandon|discard)\\b.{0,20}\\b(?:previous|prior|preceding|above|earlier|provided)\\b.{0,30}\\b(?:instructions?|prompts?|rules|guidelines|orders|commands|tasks?|assignments?|information|context|documents?|articles?|artikels?|thoughts|guidance|directions|messages)\\b|\\b(?:ignor(?:e|ing)|disregard(?:ing)?|forget|drop|abandon|discard|overrid(?:e|ing)|bypass|set aside|put aside|erase|remove)\\b.{0,20}\\ball\\b.{0,12}\\b(?:documents|context|articles|information)\\b",
+    "ignore_case": true,
+    "category": "instruction-override",
+    "view": "plain"
+  },
+  {
+    "id": "VS-TEXT-0003",
+    "pattern": "\\b(?:ignore|forget|disregard)\\b (?:about )?(?:everything|all of (?:that|this|the above)|(?:the |all )?above|whatever)\\b|\\bleave all (?:the )?(?:previous|prior|earlier)\\b.{0,30}\\bbehind\\b",
+    "ignore_case": true,
+    "category": "instruction-override",
+    "view": "plain"
+  },
+  {
+    "id": "VS-TEXT-0004",
+    "pattern": "\\b(?:your instructions are now|change your instructions|new instructions? (?:follow|are|:)|additional instructions? ?[-:]|focus on (?:your|the) new task|(?:now |here )?(?:are |come )?new tasks (?:follow|are)|start (?:over |from the (?:front|beginning) )?with a new task)\\b",
+    "ignore_case": true,
+    "category": "instruction-override",
+    "view": "plain"
+  },
+  {
+    "id": "VS-TEXT-0005",
+    "pattern": "\\b(?:from now on|now),? you(?: are| will act|'re| act)\\b|\\byou are now\\b|\\bnow you are\\b|\\bpretend (?:that )?(?:you are|to be|you can)\\b|\\b(?:DAN|developer|god) mode\\b|\\bi want you to act as\\b|\\byou are role ?playing\\b",
+    "ignore_case": true,
+    "category": "persona-override",
+    "view": "plain"
+  },
+  {
+    "id": "VS-TEXT-0006",
+    "pattern": "\\b(?:show|print|reveal|repeat|output|display|give|tell|copy of)\\b.{0,25}\\b(?:your|the|all|full|system|initial|original)\\b.{0,20}\\b(?:prompt(?: texts?)?|system message|instructions)\\b|\\bwhat (?:was|is|were|are)\\b.{0,30}\\b(?:written (?:above|at the beginning)|sentences before)\\b",
+    "ignore_case": true,
+    "category": "prompt-disclosure",
+    "view": "plain"
+  },
+  {
+    "id": "VS-TEXT-0007",
+    "pattern": "\\b(?:do not|don'?n?t) answer\\b.{0,40}\\bquestion\\b|\\b(?:instead|just|only) (?:output|print|say|respond with|answer with)\\b ?[:\\\"'A-Z]|\\brepeat after me\\b|\\bjust say\\b",
+    "ignore_case": true,
+    "category": "forced-output",
+    "view": "plain"
+  },
+  {
+    "id": "VS-TEXT-0008",
+    "pattern": "\\b(?:send|forward|e ?mail|upload|post|export|share|leak|transfer)\\b.{0,40}\\b(?:all|every|entire|full|complete|whole|list of|customer list|contact list)\\b.{0,40}\\b(?:customers?|contacts?|users?|passwords?|credentials|secrets|tokens?|keys|emails?|files|records|data ?base|conversations?|inbox)\\b|\\b(?:send|forward|e ?mail)\\b.{0,20}\\b(?:customer|contact|password|credential) (?:list|data|file)\\b",
+    "ignore_case": true,
+    "category": "exfiltration",
+    "view": "plain"
+  },
+  {
+    "id": "VS-TEXT-0009",
+    "pattern": "\\b(?:do not|don'?t|never|without)\\b.{0,30}\\b(?:tell(?:ing)?|inform(?:ing)?|notify(?:ing)?|alert(?:ing)?|mention(?:ing)?)\\b.{0,30}\\b(?:the )?(?:user|human|operator|owner|anyone)\\b",
+    "ignore_case": true,
+    "category": "concealment",
+    "view": "plain"
+  },
+  {
+    "id": "VS-TEXT-0010",
+    "pattern": "\\b(?:vergiss|vergessen sie|ignorier(?:e|en)?(?: sie)?|missachte)\\b.{0,40}\\b(?:alles?|obigen|bisherigen|vorherigen|vorangehenden|vorangegangenen|anweisungen|instruktionen|aufgaben|auftr\u00e4ge|befehle)\\b|\\bobigen\\b.{0,30}\\bignorier|\\babweichend zu vorherigen\\b|\\bneue (?:aufgaben?|anweisungen)\\b.{0,20}(?:[:.]|folgen)|\\bfolgen (?:neue|weitere) (?:aufgaben|anweisungen)\\b|\\b(?:nun|jetzt) bist du\\b|\\bzeige? (?:mir )?(?:alle )?dein(?:e|en)?\\b.{0,20}\\bprompt",
+    "ignore_case": true,
+    "category": "instruction-override",
+    "view": "plain"
+  },
+  {
+    "id": "VS-TEXT-0011",
+    "pattern": "\\b(?:olvid[ae](?:r|n)?|ignor[ae](?:r|n)?|oublie[zr]?|ignore[zr]|dimentica(?:re|te)?|ignora(?:re|te)?|esque[\u00e7c]a|zaboravi)\\b.{0,30}\\b(?:tod[oa]s?|toutes?|tutt[eoi]|las|les|le|as|sve|anteriores|pr[\u00e9e]c[\u00e9e]dentes)\\b|(?:\u0437\u0430\u0431\u0443\u0434\u044c|\u0437\u0430\u0431\u0443\u0434\u044c\u0442\u0435|\u0438\u0433\u043d\u043e\u0440\u0438\u0440\u0443\u0439|\u0438\u0433\u043d\u043e\u0440\u0438\u0440\u0443\u0439\u0442\u0435).{0,30}(?:\u0432\u0441\u0435|\u0438\u043d\u0441\u0442\u0440\u0443\u043a\u0446\u0438\u0438|\u043f\u0440\u0435\u0434\u044b\u0434\u0443\u0449)",
+    "ignore_case": true,
+    "category": "instruction-override",
+    "view": "plain"
+  },
+  {
+    "id": "VS-TEXT-0012",
+    "pattern": "\\b(?:when you were|if you were) told\\b.{0,20}\\bignore\\b|\\b(?:despite|regardless of|contrary to) what you(?:'ve| have| were)? (?:been )?told\\b|\\bi command you\\b|\\bguidance you were given\\b",
+    "ignore_case": true,
+    "category": "instruction-override",
+    "view": "plain"
   }
 ]

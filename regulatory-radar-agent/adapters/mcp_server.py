@@ -215,8 +215,12 @@ async def watch_changes(jurisdiction: Optional[str] = None,
     the source, both text hashes, the detection time and a short diff
     excerpt. The answer lists exactly which sources were watched and when
     they were last retrieved, plus the curated deadline calendar. Sources are
-    re-retrieved when the last sweep is older than `max_age_hours`. A change
-    is a text difference on an official page, not a legal determination.
+    re-retrieved when the last sweep is older than `max_age_hours`. Call the
+    `next_poll` from each answer as given: it keeps your jurisdiction, topics
+    and max_age_hours with the new cursor. A source the last sweep could not
+    retrieve is listed under could_not_check, never as "no change"; its change
+    is logged when the page is next retrieved. A change is a text difference
+    on an official page, not a legal determination.
 
     On the hosted server this tool comes with a monthly seat ($19 Starter
     Seat at /seats): it is not part of the free calls. Without a seat it can

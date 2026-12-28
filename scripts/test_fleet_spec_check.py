@@ -89,3 +89,50 @@ def test_unreachable_server_fails():
         return {"ok": False, "error": "URLError"}
     rows = sc.check_server("ghg-ledger", ["calculate_inventory"], True, True, transport=down)
     assert rows[0][2] is False and rows[0][3].startswith("initialize")
+
+
+def test_each_run_is_one_fresh_probe_caller(monkeypatch):                # SC6
+    import fleet_live_probe
+    before = fleet_live_probe.UA
+    seen = []
+
+    def check(mount, *a, **k):
+        seen.append(fleet_live_probe.UA)
+        return [(mount, "t", True, "")]
+    monkeypatch.setattr(sc, "check_server", check)
+    assert sc.main([]) == 0
+    assert sc.main([]) == 0
+    assert fleet_live_probe.UA == before                   # restored after the run
+    runs = sorted(set(seen))
+    assert len(runs) == 2                                  # one identity per run
+    for ua in runs:
+        assert ua.startswith("viridis-fleet-probe/1.0 (+synthetic")
+        assert "exclude from usage stats" in ua
+    n = len(sc.CHECKS.keys() | sc.SEAT_ONLY.keys())
+    assert seen[:n] == [seen[0]] * n                       # all servers share it
+
+
+def test_ua_restored_when_a_check_raises(monkeypatch):                   # SC6
+    import fleet_live_probe
+    before = fleet_live_probe.UA
+
+    def boom(*a, **k):
+        raise RuntimeError("x")
+    monkeypatch.setattr(sc, "check_server", boom)
+    try:
+        sc.main([])
+    except RuntimeError:
+        pass
+    assert fleet_live_probe.UA == before
+
+
+def test_payment_refusal_names_the_reason_and_still_fails():             # SC3, SC6
+    body = {"error_type": "payment_required", "free_refusal": "pool"}
+    for answer in ({"isError": True, "content": [{"type": "text", "text": json.dumps(body)}]},
+                   {"content": [{"type": "text", "text": json.dumps(body)}]}):
+        rows = sc.check_server("regulatory-radar", ["scan_regulations"], True, True,
+                               transport=fake([tool("scan_regulations"),
+                                               tool("watch_changes", SEAT_DESC)], answer=answer))
+        call = [r for r in rows if r[1] == "scan_regulations"][0]
+        assert call[2] is False
+        assert "payment_required" in call[3] and "free_refusal: pool" in call[3]

@@ -1,12 +1,12 @@
 name: "protogen-agent"
 version: "0.3.1"
-description: "Viridis LLC revenue MCP CAD agent: provides a callable CAD design environment and manufacturing planning services to other agents"
+description: "Viridis North LLC revenue MCP CAD agent: provides a callable CAD design environment and manufacturing planning services to other agents"
 pillar: "revenue"
 status: "mvp"
 owner: "justin@viridis.earth"
 
 revenue_model: |
-  Viridis LLC revenue agent. ProtoGen provides CAD design services to other
+  Viridis North LLC revenue agent. ProtoGen provides CAD design services to other
   agents and external customers through MCP-callable workspaces.
   Launch offers:
   - $99-$499 per CAD design brief / parametric part contract

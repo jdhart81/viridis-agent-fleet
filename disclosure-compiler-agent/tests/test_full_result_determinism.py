@@ -24,7 +24,7 @@ sys.path.insert(0, str(AGENT_ROOT))
 from src.core import build  # noqa: E402
 
 
-def real_ghg_result() -> dict:
+def real_ghg_result(stated_zeros: bool = True) -> dict:
     path = FLEET_ROOT / "ghg-ledger-agent" / "src" / "core.py"
     name = "determinism_test_real_ghg"
     spec = importlib.util.spec_from_file_location(name, path)
@@ -45,8 +45,13 @@ def real_ghg_result() -> dict:
                 "unit": "kwh",
                 "source": "supplier-specific-test-evidence",
             },
-        }
-    ], {"organization_id": "acme", "reporting_period": "2026",
+        },
+        # DC9: true zeros are stated here, not assumed from silence.
+        {"id": "diesel-0", "activity_type": "stationary_combustion_diesel",
+         "quantity": "0", "unit": "gallons", "region": "US", "year": 2025},
+        {"id": "waste-0", "activity_type": "waste_landfilled_mixed_msw",
+         "quantity": "0", "unit": "short_ton", "region": "US", "year": 2025},
+    ][:None if stated_zeros else 1], {"organization_id": "acme", "reporting_period": "2026",
         "organizational_boundary": "operational_control"})
 
 

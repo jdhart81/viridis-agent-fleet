@@ -80,6 +80,8 @@ class QuantityTakeoffInvariants(unittest.TestCase):
     def test_QT3_geometry_validation_fails_loud(self):
         missing_system = slab()
         missing_system.pop("unit_system")
+        # QT12 reads a system from units that all agree; mixed ones stay refused.
+        missing_system["dimensions"]["thickness"] = {"value": "100", "unit": "mm"}
         response = call(self.core, {"action": "calculate_takeoff",
                                     "items": [missing_system], "options": {}})
         self.assertEqual(response["status"], "error")
@@ -307,8 +309,8 @@ class QuantityTakeoffInvariants(unittest.TestCase):
         self.assertEqual(assembly["status"], "ok")
         pack = call(self.core, {"action": "get_material_pack"})
         self.assertEqual(pack["data"]["sha256"], MATERIAL_PACK_SHA256)
-        self.assertEqual(self.core.describe()["version"], "0.1.0")
-        self.assertEqual(asyncio.run(self.core.health())["version"], "0.1.0")
+        self.assertEqual(self.core.describe()["version"], "0.2.0")
+        self.assertEqual(asyncio.run(self.core.health())["version"], "0.2.0")
 
 
 if __name__ == "__main__":

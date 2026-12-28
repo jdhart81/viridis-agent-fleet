@@ -71,8 +71,8 @@ authorization header.
 - **Operated by Viridis, not in this repo:** the gateway that hosts the
   servers (payments and settlement, signing keys, receipt and usage storage,
   rate limits, operations).
-- **Publisher:** the hosted service is operated by ViridisNorth LLC; the
-  "Viridis" marks belong to Viridis LLC; both are owned by Justin Hart (GitHub
+- **Publisher:** the hosted service is operated by Viridis North LLC,
+  which also owns the "Viridis" marks. The company is owned by Justin Hart (GitHub
   `jdhart81`). Contact: <justin@viridisconservation.com>.
 - **Privacy:** see <https://mcp.viridisconservation.com/privacy>. Never send
   secrets, credentials or personal data you are not authorized to share.

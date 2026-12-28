@@ -157,6 +157,16 @@ _ACTIVITY_ALIASES = {name: _ELECTRICITY_ACTIVITY for name in (
     "electricity_purchased", "purchased_power", "power", "grid_power",
     "electric_power", "electricity_use", "electricity_consumption",
     "utility_electricity")}
+# AL6 fuel names that can mean only one bundled activity type. "diesel" and
+#     "fuel" are left out on purpose: they can be a building, a generator or a
+#     vehicle, and that choice is the caller's.
+_ACTIVITY_ALIASES.update({
+    "natural_gas": "stationary_combustion_natural_gas",
+    "pipeline_gas": "stationary_combustion_natural_gas",
+    "propane": "stationary_combustion_propane",
+    "heating_oil": "stationary_combustion_diesel",
+    "heating_oil_no_2": "stationary_combustion_diesel",
+})
 _STATE_MAP_MIN_SHARE = Decimal("0.99")
 _STATE_TABLE_SOURCE = ("EPA Power Profiler zip code tool v14.2 (2025-01-21, "
                        "eGRID2023 rev 1), Zip-subregion sheet")
@@ -620,11 +630,33 @@ class GHGLedgerCore:
                         "sha256": GWP_PROFILE_SHA256},
             "regions": sorted({factor["region"] for factor in factors.values()}),
             "years": sorted({factor["year"] for factor in factors.values()}),
+            # The two lists above do not combine freely: not every region has
+            # every year. This names the pairs get_factor_pack accepts.
+            "region_years": self._region_years(),
             "activity_types": sorted({factor["activity_type"]
                                       for factor in factors.values()}),
             "factor_count": len(factors),
             "disclaimer": PACK["disclaimer"],
         }
+
+    @staticmethod
+    def _region_years() -> dict:
+        pairs: dict = {}
+        for factor in PACK["factors"].values():
+            pairs.setdefault(factor["region"], set()).add(factor["year"])
+        return {region: sorted(years) for region, years in sorted(pairs.items())}
+
+    @classmethod
+    def _pack_retry(cls, region: Any, year: Any) -> str:
+        """T1 for get_factor_pack: name the exact retry; substitute nothing."""
+        pairs = cls._region_years()
+        if region not in pairs:
+            return "; bundled regions: " + ", ".join(pairs)
+        years = pairs[region]
+        earlier = [y for y in years if isinstance(year, int) and y < year]
+        use = (f". For {year} activities calculate_inventory uses the {max(earlier)} "
+               f"factors: retry with year={max(earlier)}" if earlier else "")
+        return f"; {region} is bundled for {', '.join(map(str, years))}{use}"
 
     def get_factor_pack(self, region: str, year: int) -> dict:
         selected = {factor_id: deepcopy(factor)
@@ -632,7 +664,8 @@ class GHGLedgerCore:
                     if factor["region"] == region and factor["year"] == year}
         if not selected:
             raise ValidationError(
-                f"factor not in pack {PACK['pack_version']} for region={region}, year={year}",
+                f"factor not in pack {PACK['pack_version']} for region={region}, year={year}"
+                + self._pack_retry(region, year),
                 "region/year", {"region": region, "year": year},
                 "exact bundled region and year")
         source_ids = {

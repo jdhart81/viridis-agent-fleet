@@ -394,3 +394,10 @@ except ImportError:  # loaded as a plain module path
     from tool_docs import apply as _apply_tool_docs
 from src.core import VERSION as _RELEASE
 TOOL_DOCS_REPORT = _apply_tool_docs(mcp, _RELEASE)
+
+
+try:  # NCS1-NCS4: closed input schemas (this server is outside the gateway pass)
+    from adapters.closed_schemas import apply as _apply_closed_schemas
+except ImportError:  # loaded as a plain module path
+    from closed_schemas import apply as _apply_closed_schemas
+CLOSED_SCHEMAS_REPORT = _apply_closed_schemas(mcp)

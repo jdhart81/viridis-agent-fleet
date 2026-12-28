@@ -62,6 +62,8 @@ python3 run_fleet_tests.py                                 # every agent's invar
 | Maintained rule packs (tax, GHG factors, regs) | snapshot | ✅ kept current |
 | Payments (x402, card), seats, SLA | – | ✅ |
 
+**Submitting an MCP server to Claude or ChatGPT?** The [MCP Listing Check plugin](plugins/mcp-listing-check/README.md) for Claude Code and Antigravity finds what could get it rejected.
+
 **In ChatGPT:** [Viridis GHG Ledger](https://chatgpt.com/plugins/plugin_asdk_app_6aebb509f8d8819196202a14ab8627b5) and [Viridis Regulatory Radar](https://chatgpt.com/plugins/plugin_asdk_app_6aebb404b6c48191a42638fe14367e6b) are published ChatGPT apps. Open one in ChatGPT and add it; no setup.
 
 Free tier: 10 calls/day per service; the rails (identity, escrow, metering…) are free forever. Verification is always free.
@@ -91,6 +93,7 @@ Every registered MCP server has a page with its tools and every input, a real ex
 | `io.github.jdhart81/eco-funding` | `https://mcp.viridisconservation.com/eco-funding/mcp` | [docs/servers/eco-funding.md](docs/servers/eco-funding.md) | [![mcptry](https://mcptry.com/badge/io.github.jdhart81/eco-funding)](https://mcptry.com/servers/io.github.jdhart81/eco-funding) |
 | `io.github.jdhart81/ghg-ledger` | `https://mcp.viridisconservation.com/ghg-ledger/mcp` | [docs/servers/ghg-ledger.md](docs/servers/ghg-ledger.md) · [ghg-ledger-agent/README.md](ghg-ledger-agent/README.md) | [![mcptry](https://mcptry.com/badge/io.github.jdhart81/ghg-ledger)](https://mcptry.com/servers/io.github.jdhart81/ghg-ledger) |
 | `io.github.jdhart81/green-router` | `https://mcp.viridisconservation.com/green-router/mcp` | [docs/servers/green-router.md](docs/servers/green-router.md) | [![mcptry](https://mcptry.com/badge/io.github.jdhart81/green-router)](https://mcptry.com/servers/io.github.jdhart81/green-router) |
+| `io.github.jdhart81/habitat-connectivity` | `https://mcp.viridisconservation.com/habitat/mcp` | [docs/servers/habitat-connectivity.md](docs/servers/habitat-connectivity.md) | [![mcptry](https://mcptry.com/badge/io.github.jdhart81/habitat-connectivity)](https://mcptry.com/servers/io.github.jdhart81/habitat-connectivity) |
 | `io.github.jdhart81/maxwell-defense` | `https://mcp.viridis-security.com/maxwell-defense/mcp` | [docs/servers/maxwell-defense.md](docs/servers/maxwell-defense.md) | [![mcptry](https://mcptry.com/badge/io.github.jdhart81/maxwell-defense)](https://mcptry.com/servers/io.github.jdhart81/maxwell-defense) |
 | `io.github.jdhart81/narrative-engine` | `https://mcp.viridisconservation.com/narrative-engine/mcp` | [docs/servers/narrative-engine.md](docs/servers/narrative-engine.md) | [![mcptry](https://mcptry.com/badge/io.github.jdhart81/narrative-engine)](https://mcptry.com/servers/io.github.jdhart81/narrative-engine) |
 | `io.github.jdhart81/neurogenesis` | `https://mcp.viridisconservation.com/neurogenesis/mcp` | [docs/servers/neurogenesis.md](docs/servers/neurogenesis.md) | [![mcptry](https://mcptry.com/badge/io.github.jdhart81/neurogenesis)](https://mcptry.com/servers/io.github.jdhart81/neurogenesis) |
@@ -101,6 +104,7 @@ Every registered MCP server has a page with its tools and every input, a real ex
 | `io.github.jdhart81/settlement-engine` | `https://mcp.viridisconservation.com/settlement-engine/mcp` | [docs/servers/settlement-engine.md](docs/servers/settlement-engine.md) | [![mcptry](https://mcptry.com/badge/io.github.jdhart81/settlement-engine)](https://mcptry.com/servers/io.github.jdhart81/settlement-engine) |
 | `io.github.jdhart81/smartscale` | `https://mcp.viridisconservation.com/smartscale/mcp` | [docs/servers/smartscale.md](docs/servers/smartscale.md) | [![mcptry](https://mcptry.com/badge/io.github.jdhart81/smartscale)](https://mcptry.com/servers/io.github.jdhart81/smartscale) |
 | `io.github.jdhart81/subscriptions` | `https://mcp.viridisconservation.com/subscriptions/mcp` | [docs/servers/subscriptions.md](docs/servers/subscriptions.md) | [![mcptry](https://mcptry.com/badge/io.github.jdhart81/subscriptions)](https://mcptry.com/servers/io.github.jdhart81/subscriptions) |
+| `io.github.jdhart81/takeoff-desk` | `https://mcp.viridisconservation.com/takeoff-desk/mcp` | [docs/servers/takeoff-desk.md](docs/servers/takeoff-desk.md) | [![mcptry](https://mcptry.com/badge/io.github.jdhart81/takeoff-desk)](https://mcptry.com/servers/io.github.jdhart81/takeoff-desk) |
 | `io.github.jdhart81/taxcredit-engine` | `https://mcp.viridisconservation.com/taxcredit-engine/mcp` | [docs/servers/taxcredit-engine.md](docs/servers/taxcredit-engine.md) | [![mcptry](https://mcptry.com/badge/io.github.jdhart81/taxcredit-engine)](https://mcptry.com/servers/io.github.jdhart81/taxcredit-engine) |
 | `io.github.jdhart81/verdigraph` | `https://mcp.viridisconservation.com/verdigraph/mcp` | [docs/servers/verdigraph.md](docs/servers/verdigraph.md) | [![mcptry](https://mcptry.com/badge/io.github.jdhart81/verdigraph)](https://mcptry.com/servers/io.github.jdhart81/verdigraph) |
 | `io.github.jdhart81/viridisos` | `https://mcp.viridisconservation.com/viridisos/mcp` | [docs/servers/viridisos.md](docs/servers/viridisos.md) | [![mcptry](https://mcptry.com/badge/io.github.jdhart81/viridisos)](https://mcptry.com/servers/io.github.jdhart81/viridisos) |
@@ -141,4 +145,4 @@ Browse every project on the [Viridis profile](https://github.com/jdhart81). If t
 ## Boundary
 This repo contains agent cores, MCP adapters, tests, standards and self-host tooling. The hosted service layer (gateway, payment and settlement, seats, signing authority, operations, telemetry and customer data) is proprietary and is not in this repo. Please don't open PRs that add it.
 
-"Viridis", "Viridis Conservation" and the Viridis marks are trademarks of Viridis LLC; see `TRADEMARKS.md`.
+"Viridis", "Viridis Conservation" and the Viridis marks are trademarks of Viridis North LLC; see `TRADEMARKS.md`.

@@ -1,0 +1,42 @@
+# Copy this file to .github/workflows/weekly-climate-rule-check.yml and
+# radar_weekly_check.py to .github/radar_weekly_check.py in your repository.
+# Every Monday it checks climate disclosure effective dates and deadlines with
+# Viridis Regulatory Radar's free tier (no key, no account) and writes the
+# result to the run summary. When something new appears it opens an issue so
+# a person sees it. Edit the jurisdictions and sector below.
+name: Weekly climate-rule check
+
+on:
+  schedule:
+    - cron: "17 13 * * 1"   # Mondays 13:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore last run
+        uses: actions/cache/restore@v4
+        with:
+          path: .radar-weekly-state.json
+          key: radar-weekly-${{ github.run_id }}
+          restore-keys: radar-weekly-
+      - name: Check
+        id: radar
+        run: python3 .github/radar_weekly_check.py --jurisdiction us --jurisdiction california --sector energy
+      - name: Save this run
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: .radar-weekly-state.json
+          key: radar-weekly-${{ github.run_id }}
+      - name: Open an issue when something is new
+        if: success() && steps.radar.outputs.new_count != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue create --repo "$GITHUB_REPOSITORY" --title "Climate rules: ${{ steps.radar.outputs.new_count }} new item(s)" --body-file radar-weekly.md

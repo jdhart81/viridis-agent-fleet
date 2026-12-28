@@ -210,4 +210,4 @@ def test_cb5_redirect_off_the_registered_hosts_fails_closed(web):
 def test_cb6_earlier_sources_are_unchanged_and_in_place():
     ids = [source.source_id for source in OFFICIAL_SOURCES]
     assert ids[:len(EARLIER_SOURCES)] == EARLIER_SOURCES
-    assert ids[len(EARLIER_SOURCES):] == [CBAM]
+    assert ids[len(EARLIER_SOURCES):len(EARLIER_SOURCES) + 1] == [CBAM]

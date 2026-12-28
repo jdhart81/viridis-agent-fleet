@@ -88,7 +88,7 @@ async def calculate_tax_credit(
         facts: _arg(Optional[Dict[str, Any]],
                     "The facts for that credit, as an object (dates as YYYY-MM-DD, "
                     "amounts as numbers or decimal strings, yes/no as true/false). "
-                    "get_rule_pack shows a credit's rules; a missing fact comes back "
+                    "get_rule_pack lists the facts a credit needs; a missing fact comes back "
                     "as indeterminate with its name, and the example shows a full "
                     "48E request.") = None,
                                payment_ref: Optional[str] = None,
@@ -118,7 +118,8 @@ async def list_rule_packs() -> str:
 
 @mcp.tool(annotations=_READ)
 async def get_rule_pack(credit: str) -> str:
-    """Return the bundled rules and official source metadata for one credit."""
+    """Return one credit's rules, the facts a calculation needs with what each means,
+    and the official sources."""
     return await _run({"action": "get_rule_pack", "credit": credit})
 
 

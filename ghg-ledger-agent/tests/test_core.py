@@ -177,10 +177,10 @@ class GHGLedgerInvariants(unittest.TestCase):
         self.assertNotIn("factor_vintage", result["line_items"][0])              # exact year: unchanged
         self.assertTrue(self.core.verify_result(result)["valid"])
 
-        # never a later factor: natural gas is bundled for 2025 only
-        earlier = self.calculate([natural_gas(year=2024)])
+        # never a later factor: natural gas is bundled from 2023
+        earlier = self.calculate([natural_gas(year=2022)])
         self.assertEqual(earlier["inventory_status"], "indeterminate")
-        self.assertIn("US 2025", earlier["indeterminate"][0]["reason"])
+        self.assertIn("US 2023, US 2024, US 2025", earlier["indeterminate"][0]["reason"])
         # never a future activity year, never another region
         self.assertEqual(self.calculate([grid(year=2031)])["inventory_status"], "indeterminate")
         self.assertEqual(self.calculate([grid(region="FR", year=2025)])["inventory_status"],
@@ -194,16 +194,16 @@ class GHGLedgerInvariants(unittest.TestCase):
             "unit": "gallon_us", "region": "US", "year": 2025,
         }])
         self.assertEqual(mobile_missing["inventory_status"], "indeterminate")
-        self.assertIn("mobile_source_class='nonroad_four_stroke'",
+        self.assertIn("mobile_source_class='construction_mining'",
                       mobile_missing["indeterminate"][0]["reason"])
         mobile = self.calculate([{
             "activity_type": "mobile_combustion_gasoline", "quantity": "1",
             "unit": "gallon_us", "region": "US", "year": 2025,
-            "mobile_source_class": "nonroad_four_stroke",
+            "mobile_source_class": "construction_mining",
         }])
         line = mobile["line_items"][0]
         self.assertEqual(line["factor"]["applicability"]["id"],
-                         "epa_nonroad_four_stroke_gasoline_2025")
+                         "epa_2025_construction_mining_gasoline")
         used_ids = {source["id"] for source in mobile["factor_pack"]["sources_used"]}
         self.assertIn(PACK["gwp_profile"]["source_id"], used_ids)
 

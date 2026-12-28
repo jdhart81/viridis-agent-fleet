@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "security-check": {
+      "url": "https://mcp.viridisconservation.com/security-check/mcp"
+    }
+  }
+}

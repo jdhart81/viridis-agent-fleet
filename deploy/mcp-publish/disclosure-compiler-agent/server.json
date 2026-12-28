@@ -1,10 +1,10 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.jdhart81/disclosure-compiler",
-  "title": "Disclosure Compiler",
-  "description": "Deterministic cited disclosure drafts with verified GHG lineage and audit hashes.",
-  "version": "0.1.1",
-  "websiteUrl": "https://github.com/jdhart81/viridis-agent-fleet/blob/main/docs/servers/disclosure-compiler.md",
+  "title": "Disclosure Compiler: Climate Report Drafts",
+  "description": "Draft a climate report for California SB 253, ESRS E1 or IFRS S2 from your own data, with citations.",
+  "version": "0.1.2",
+  "websiteUrl": "https://viridisconservation.com/plugins#plugin-disclosure-compiler",
   "icons": [
     {
       "src": "https://raw.githubusercontent.com/jdhart81/viridis-agent-fleet/main/assets/listing-logos/viridis-disclosure-compiler-400.png",

@@ -8,6 +8,17 @@ DC5  Supplied GHG inventories must pass the real GHG-ledger verifier and be curr
 DC6  Canonical content produces a reproducible audit SHA and notary payload.
 DC7  Framework applicability is explicit; only an explicit force can override it.
 DC8  Every result is labeled a draft for professional review with a disclaimer.
+DC9  A scope nobody supplied is a gap, never a reported zero. The ledger totals
+     every scope, so a scope with no activity reads "0.000000"; that is filled
+     only when the inventory holds a calculated line in that scope. A true zero
+     is stated by supplying an activity with quantity 0.
+HB1  A ghg_result with no audit_sha256 is not a ghg-ledger result: it is refused
+     first, before its values are read, with a message that says so and how to
+     get one (or to leave ghg_result out for a draft with emission gaps).
+HB2  Every refusal of ghg_result.audit_sha256 carries next_calls: the
+     ghg-ledger calculate_inventory call that produces a citable result.
+HB3  A result whose audit_sha256 fails verification is still refused as
+     before; the message adds that it must be passed unchanged.
 """
 
 from __future__ import annotations
@@ -79,6 +90,44 @@ FIRST_CALL_HELP = {
 }
 
 
+def _ghg_data_object(ghg_result):
+    """GE1-GE4: read a ghg-ledger calculate_inventory answer in the shapes an
+    MCP client hands it on, losslessly, then verify it in full as before.
+
+    GE4 The MCP structured result of a text tool, {"result": "<json text>"},
+        or its content list [{"type": "text", "text": "<json text>"}], is read
+        as the JSON text it carries (only when the object has no audit_sha256
+        of its own and the text parses to an object).
+    GE1 {"status": "ok", "data": {...}} is read as its data object.
+    GE2/GE3 Anything else, including an error answer or an object carrying its
+        own audit_sha256, is returned unchanged: verification is never skipped
+        and no value is ever added."""
+    if isinstance(ghg_result, dict) and "audit_sha256" not in ghg_result:
+        text = None
+        if set(ghg_result) == {"result"} and isinstance(ghg_result["result"], str):
+            text = ghg_result["result"]
+        else:
+            content = ghg_result.get("content")
+            if (isinstance(content, list) and len(content) == 1
+                    and isinstance(content[0], dict)
+                    and content[0].get("type") == "text"
+                    and isinstance(content[0].get("text"), str)):
+                text = content[0]["text"]
+        if text is not None:
+            try:
+                parsed = json.loads(text)
+            except ValueError:
+                parsed = None
+            if isinstance(parsed, dict):
+                ghg_result = parsed
+    if (isinstance(ghg_result, dict) and "audit_sha256" not in ghg_result
+            and ghg_result.get("status") == "ok"
+            and isinstance(ghg_result.get("data"), dict)
+            and "audit_sha256" in ghg_result["data"]):
+        return ghg_result["data"]
+    return ghg_result
+
+
 # CH1: a draft whose emission datapoints are missing names the fleet call that
 # produces them. The arguments are the GHG ledger's own published example.
 _EMISSION_GAP_PREFIXES = ("gross_scope_", "total_location_based", "total_market_based")
@@ -98,6 +147,15 @@ NEXT_CALLS = [{
     },
     "replace_before_sending": ["activities"],
 }]
+
+
+HAND_BUILT_GHG_MESSAGE = (                                            # HB1
+    "ghg_result has no audit_sha256, so it is not a ghg-ledger "
+    "calculate_inventory result and its emission figures cannot be cited. "
+    "Call ghg-ledger calculate_inventory with your activity data (see "
+    "next_calls) and pass that answer's data object unchanged as ghg_result, "
+    "or leave ghg_result out to get a draft that lists the emission "
+    "datapoints as gaps.")
 
 
 @dataclass
@@ -171,6 +229,27 @@ def _lookup(container: dict, path: str) -> Any:
             return _MISSING
         current = current[component]
     return current
+
+
+_SCOPE_PATHS = {                                                     # DC9
+    "esrs_e1.gross_scope_1": "scope_1",
+    "esrs_e1.gross_scope_2_location_based": "scope_2",
+    "esrs_e1.gross_scope_2_market_based": "scope_2",
+    "esrs_e1.gross_scope_3": "scope_3",
+    "category_rollups_kg_co2e.scope_3": "scope_3",
+}
+
+
+def _scope_not_supplied(ghg_result: Any, path: str) -> Optional[str]:
+    """DC9: the scope this path reports, when the inventory has no line in it."""
+    scope = _SCOPE_PATHS.get(path)
+    if scope is None or not isinstance(ghg_result, dict):
+        return None
+    for line in ghg_result.get("line_items") or []:
+        if (isinstance(line, dict)
+                and (line.get("classification") or {}).get("scope") == scope):
+            return None
+    return scope
 
 
 def _present(value: Any) -> bool:
@@ -321,6 +400,8 @@ class DisclosureCompilerCore:
         if (isinstance(input_data, dict) and input_data.get("action") == "compile_disclosure"
                 and isinstance(response, dict) and response.get("status") != "ok"):
             response = {**response, "first_call_help": deepcopy(FIRST_CALL_HELP)}
+            if response.get("field") == "ghg_result.audit_sha256":    # HB2
+                response["next_calls"] = deepcopy(NEXT_CALLS)
         elif (isinstance(input_data, dict) and input_data.get("action") == "compile_disclosure"
                 and isinstance(response, dict) and response.get("status") == "ok"
                 and input_data.get("ghg_result") is None
@@ -350,6 +431,7 @@ class DisclosureCompilerCore:
                 if ghg_result is not None and not isinstance(ghg_result, dict):
                     raise ValidationError("'ghg_result' must be an object",
                                           "ghg_result", ghg_result, "object")
+                ghg_result = _ghg_data_object(ghg_result)
                 return {"status": "ok", "data": self.compile_disclosure(
                     str(input_data.get("framework", "")), facts,
                     ghg_result, options)}
@@ -476,7 +558,10 @@ class DisclosureCompilerCore:
         if (not verification.get("valid") or
                 not verification.get("factor_pack_current")):
             raise GHGVerificationError(
-                "GHG result failed audit verification or uses a stale factor pack",
+                "GHG result failed audit verification or uses a stale factor "
+                "pack; pass the data object of a current ghg-ledger "
+                "calculate_inventory answer unchanged (retyping, rounding or "
+                "editing any value breaks its audit_sha256)",            # HB3
                 "ghg_result.audit_sha256", ghg_result.get("audit_sha256"),
                 "valid current ghg-ledger result")
         expected = PACK["ghg_verifier"]
@@ -509,6 +594,10 @@ class DisclosureCompilerCore:
                 "one of: " + ", ".join(sorted(PACK["frameworks"])))
         _validate_json_values(company_facts, "company_facts")
         _validate_json_values(options, "options")
+        if isinstance(ghg_result, dict) and "audit_sha256" not in ghg_result:
+            raise GHGVerificationError(                                # HB1
+                HAND_BUILT_GHG_MESSAGE, "ghg_result.audit_sha256", None,
+                "the data object of a ghg-ledger calculate_inventory answer")
         if ghg_result is not None:
             _validate_json_values(ghg_result, "ghg_result")
         applicability = self._normalize_applicability(framework, options)
@@ -525,6 +614,10 @@ class DisclosureCompilerCore:
             container = company_facts if source_name == "company_facts" else ghg_result
             value = (_lookup(container, expected["path"])
                      if isinstance(container, dict) else _MISSING)
+            unsupplied = (_scope_not_supplied(ghg_result, expected["path"])
+                          if source_name == "ghg_result" else None)
+            if unsupplied:
+                value = _MISSING                                       # DC9
             if point["required"]:
                 required_count += 1
             common = {
@@ -540,8 +633,13 @@ class DisclosureCompilerCore:
                     gaps.append({
                         **common,
                         "status": f"MISSING: {point['id']}",
-                        "reason": (f"required datapoint not supplied at "
-                                   f"{source_name}.{expected['path']}"),
+                        "reason": (
+                            f"the supplied inventory has no {unsupplied} "
+                            f"activity, so this is not reported as zero; add "
+                            f"the activity (quantity 0 states a true zero)"
+                            if unsupplied else
+                            f"required datapoint not supplied at "
+                            f"{source_name}.{expected['path']}"),
                         "excluded_from_filled": True,
                     })
                 continue

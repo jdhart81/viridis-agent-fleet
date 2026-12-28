@@ -27,7 +27,8 @@ def _calc(credit, facts):
 
 
 FACTS_45Q = {
-    "tax_year": 2026, "metric_tons": "12500",
+    "tax_year": 2026, "tax_year_begin_date": "2026-01-01", "metric_tons": "12500",
+    "specified_foreign_entity": False, "foreign_influenced_entity": False,
     "facility_type": "other_industrial_facility",
     "disposal_path": "utilization", "pwa_met": True,
     "construction_begin_date": "2026-01-01",

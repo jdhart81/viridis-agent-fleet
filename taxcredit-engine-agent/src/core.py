@@ -13,6 +13,14 @@ TC6  Missing modeled facts return indeterminate, not eligible.
 TC7  Every result is content-addressed and independently verifiable.
 TC8  Bad input never escapes process(); version/health/describe agree.
 TC9  Every calculation carries the versioned official-source rule pack.
+TC10 The foreign-entity bar applies to 45Q as well as 45Y, 48E and 45X.
+TC11 45Q and 45Y are not eligible for a tax year that ends before the project is
+     in service. 48E is a one-time credit, so it is still calculated, and the
+     answer says when the tax year given is not the in-service year.
+TC12 48E fuel cells that begin construction after 2025 get the flat statutory
+     rate: no bonuses, no zero-emissions test.
+TC13 get_rule_pack lists every fact a calculation asks for, from the same
+     table the calculation uses, so the two cannot drift.
 """
 
 from __future__ import annotations
@@ -29,8 +37,8 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, Optional
 
 
-VERSION = "0.1.0"
-DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "rule_packs.v0.1.0.json"
+VERSION = "0.2.0"
+DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "rule_packs.v0.2.0.json"
 _RAW_RULES = DATA_PATH.read_bytes()
 RULES = json.loads(_RAW_RULES)
 RULE_PACK_SHA256 = hashlib.sha256(_RAW_RULES).hexdigest()
@@ -70,6 +78,136 @@ FIRST_CALL_HELP = {
     "example_tool": "calculate_tax_credit",
     "discover_with": ["list_rule_packs", "get_rule_pack"],
     "note": ("facts uses the exact fact names of the credit's rule pack; a missing fact returns indeterminate. get_rule_pack lists the facts each credit requires."),
+}
+
+
+# TC13: the facts each credit needs, and what each one means. The calculations read
+# REQUIRED_FACTS; get_rule_pack shows it with FACT_HELP.
+REQUIRED_FACTS = {
+    "45Q": [
+        "tax_year", "tax_year_begin_date", "metric_tons", "facility_type",
+        "disposal_path", "pwa_met", "construction_begin_date", "placed_in_service_date",
+        "captured_and_disposed_in_us", "specified_foreign_entity",
+        "foreign_influenced_entity", "tax_exempt_bond_financing_percent"],
+    "45V": [
+        "tax_year", "kg_hydrogen", "lifecycle_kg_co2e_per_kg_h2", "greet_version",
+        "evidence_digest", "pwa_met", "produced_in_us", "construction_begin_date",
+        "placed_in_service_date", "section_45q_claimed_for_facility",
+        "tax_exempt_bond_financing_percent"],
+    "45Y": [
+        "tax_year", "tax_year_begin_date", "lifecycle_emissions_g_co2e_per_kwh",
+        "placed_in_service_date", "construction_begin_date", "produced_in_us",
+        "nameplate_capacity_mw", "pwa_met", "specified_foreign_entity",
+        "foreign_influenced_entity", "material_assistance_from_pfe", "technology",
+        "tax_exempt_bond_financing_percent", "kwh", "disposition",
+        "claimed_conflicting_credit"],
+    "48E": [
+        "tax_year", "tax_year_begin_date", "lifecycle_emissions_g_co2e_per_kwh",
+        "placed_in_service_date", "construction_begin_date", "produced_in_us",
+        "nameplate_capacity_mw", "pwa_met", "specified_foreign_entity",
+        "foreign_influenced_entity", "material_assistance_from_pfe", "technology",
+        "tax_exempt_bond_financing_percent", "qualified_investment_usd", "claimed_45y",
+        "domestic_content_met", "energy_community",
+        "low_income_bonus_percentage_points", "low_income_allocation_received",
+        "low_income_allocation_ratio_percent"],
+    "45X": [
+        "tax_year", "tax_year_begin_date", "component_type", "produced_in_us",
+        "sold_to_unrelated_person", "related_party_election",
+        "substantially_transformed", "meets_component_definition", "claimed_48c",
+        "specified_foreign_entity", "foreign_influenced_entity",
+        "material_assistance_from_pfe"],
+}
+CONDITIONAL_FACTS = {
+    "45Q": {"capture_design_capacity_percent": "facility_type is electricity_generating_facility"},
+    "45X": {"quantity": "the component is paid per unit",
+            "eligible_production_cost_usd": "electrode_active_material, critical_mineral or metallurgical_coal",
+            "eligible_sales_price_usd": "offshore_wind_vessel"},
+}
+FACT_HELP = {
+    "tax_year":
+        "Tax year the credit is for, as a number, e.g. 2026",
+    "tax_year_begin_date":
+        "First day of that tax year, YYYY-MM-DD",
+    "metric_tons":
+        "Metric tons of carbon oxide captured in the year",
+    "facility_type":
+        "direct_air_capture, electricity_generating_facility or other_industrial_facility",
+    "disposal_path":
+        "secure_storage or utilization",
+    "pwa_met":
+        "true if prevailing wage and apprenticeship rules are met",
+    "construction_begin_date":
+        "Date construction began or will begin, YYYY-MM-DD",
+    "placed_in_service_date":
+        "Date the project was or will be placed in service, YYYY-MM-DD",
+    "captured_and_disposed_in_us":
+        "true if capture and disposal or use happen in the US",
+    "specified_foreign_entity":
+        "true if the taxpayer is a specified foreign entity",
+    "foreign_influenced_entity":
+        "true if the taxpayer is a foreign-influenced entity",
+    "tax_exempt_bond_financing_percent":
+        "Percent of the project paid for with tax-exempt bonds, 0 to 100",
+    "capture_design_capacity_percent":
+        "Capture design capacity as a percent (power plants only)",
+    "kg_hydrogen":
+        "Kilograms of hydrogen produced in the year",
+    "lifecycle_kg_co2e_per_kg_h2":
+        "Lifecycle emissions in kg CO2e per kg of hydrogen, from a GREET report",
+    "greet_version":
+        "Version of the GREET model used",
+    "evidence_digest":
+        "SHA-256 of the GREET report, 64 hex characters",
+    "produced_in_us":
+        "true if the facility or production is in the US",
+    "section_45q_claimed_for_facility":
+        "true if 45Q is claimed for the same facility",
+    "lifecycle_emissions_g_co2e_per_kwh":
+        "Greenhouse gas emissions rate in g CO2e per kWh; 0 for wind, solar, hydro, geothermal",
+    "nameplate_capacity_mw":
+        "Maximum net output in megawatts (AC)",
+    "material_assistance_from_pfe":
+        "true if the project or product has material assistance from a prohibited foreign entity",
+    "technology":
+        "For example solar, wind, storage, geothermal, hydro, nuclear or fuel_cell",
+    "kwh":
+        "Kilowatt-hours sold, used or stored in the year",
+    "disposition":
+        "sold_to_unrelated_person, consumed_with_unrelated_meter or stored_with_unrelated_meter",
+    "claimed_conflicting_credit":
+        "true if another credit such as 45, 45Q, 48 or 48E is claimed for the facility",
+    "qualified_investment_usd":
+        "Qualified investment in US dollars placed in service in the year",
+    "claimed_45y":
+        "true if 45Y is claimed for the same facility",
+    "domestic_content_met":
+        "true if the domestic content rules are met",
+    "energy_community":
+        "true if the project is in an energy community",
+    "low_income_bonus_percentage_points":
+        "0, 10 or 20",
+    "low_income_allocation_received":
+        "true if a low-income bonus allocation was awarded",
+    "low_income_allocation_ratio_percent":
+        "Share of capacity covered by that allocation, 0 to 100",
+    "component_type":
+        "The product made, for example battery_cell, pv_module or critical_mineral",
+    "sold_to_unrelated_person":
+        "true if sold to an unrelated buyer",
+    "related_party_election":
+        "true if the related-person election is made",
+    "substantially_transformed":
+        "true if production substantially transformed the inputs",
+    "meets_component_definition":
+        "true if the product meets the definition in section 45X",
+    "claimed_48c":
+        "true if the factory property also claimed 48C",
+    "quantity":
+        "Units made and sold, in the unit shown for the component",
+    "eligible_production_cost_usd":
+        "Eligible production cost in US dollars",
+    "eligible_sales_price_usd":
+        "Sales price in US dollars",
 }
 
 
@@ -287,6 +425,9 @@ class TaxCreditEngineCore:
         return {"credit": credit, "pack_version": RULES["pack_version"],
                 "rule_pack_sha256": RULE_PACK_SHA256,
                 "rules": deepcopy(RULES["rule_packs"][credit]),
+                "required_facts": {f: FACT_HELP[f] for f in REQUIRED_FACTS[credit]},
+                "conditional_facts": {f: f"{FACT_HELP[f]}. Needed when {when}."
+                                      for f, when in CONDITIONAL_FACTS.get(credit, {}).items()},
                 "sources": sources, "disclaimer": RULES["disclaimer"]}
 
     @staticmethod
@@ -343,15 +484,20 @@ class TaxCreditEngineCore:
         return getattr(self, f"_calculate_{credit.lower()}")(facts)
 
     @staticmethod
+    def _after_tax_year(begin: date) -> date:
+        """First day after a 12-month tax year that starts on ``begin``."""
+        try:
+            return begin.replace(year=begin.year + 1)
+        except ValueError:                              # 29 February
+            return date(begin.year + 1, 3, 1)
+
+    @staticmethod
     def _flag(flags: list, rule_id: str, passed: bool, detail: str) -> None:
         flags.append({"id": rule_id, "status": "pass" if passed else "fail",
                       "detail": detail})
 
     def _calculate_45q(self, facts: dict) -> dict:
-        required = ["tax_year", "metric_tons", "facility_type", "disposal_path",
-                    "pwa_met", "construction_begin_date", "placed_in_service_date",
-                    "captured_and_disposed_in_us",
-                    "tax_exempt_bond_financing_percent"]
+        required = list(REQUIRED_FACTS["45Q"])
         if facts.get("facility_type") == "electricity_generating_facility":
             required.append("capture_design_capacity_percent")
         missing = self._missing(facts, required)
@@ -388,6 +534,9 @@ class TaxCreditEngineCore:
             result["audit_sha256"] = _digest(content)
             result["notary_payload"]["content_digest"] = result["audit_sha256"]
             return result
+        tax_year_begin = _date(facts["tax_year_begin_date"], "tax_year_begin_date")
+        sfe = _bool(facts["specified_foreign_entity"], "specified_foreign_entity")
+        fie = _bool(facts["foreign_influenced_entity"], "foreign_influenced_entity")
         in_us = _bool(facts["captured_and_disposed_in_us"],
                       "captured_and_disposed_in_us")
         bond = _decimal(facts["tax_exempt_bond_financing_percent"],
@@ -407,6 +556,12 @@ class TaxCreditEngineCore:
         self._flag(flags, "45Q-US", in_us, "capture/disposal or utilization in US")
         self._flag(flags, "45Q-CONSTRUCTION", construction < date(2033, 1, 1),
                    "construction begins before 2033")
+        self._flag(flags, "45Q-IN-SERVICE", placed < self._after_tax_year(tax_year_begin),
+                   "equipment is in service by the end of the tax year")
+        self._flag(flags, "45Q-ENTITY",
+                   tax_year_begin <= date(2025, 7, 4) or (not sfe and not fie),
+                   "taxpayer is not a specified foreign or foreign-influenced entity "
+                   "(tax years beginning after 2025-07-04)")
         self._flag(flags, "45Q-THRESHOLD", tons >= threshold,
                    f"{_plain(tons)} tons vs {_plain(threshold)} minimum")
         if facility == "electricity_generating_facility":
@@ -433,11 +588,7 @@ class TaxCreditEngineCore:
         })
 
     def _calculate_45v(self, facts: dict) -> dict:
-        required = ["tax_year", "kg_hydrogen", "lifecycle_kg_co2e_per_kg_h2",
-                    "greet_version", "evidence_digest", "pwa_met",
-                    "produced_in_us", "construction_begin_date",
-                    "placed_in_service_date", "section_45q_claimed_for_facility"]
-        required.append("tax_exempt_bond_financing_percent")
+        required = REQUIRED_FACTS["45V"]
         missing = self._missing(facts, required)
         if missing:
             return self._indeterminate("45V", facts, missing)
@@ -508,29 +659,15 @@ class TaxCreditEngineCore:
                              "result_usd": _money(amount)}],
         })
 
-    def _electricity_common(self, credit: str, facts: dict,
-                            amount_field: str) -> tuple[Optional[dict], dict]:
-        required = ["tax_year", "tax_year_begin_date", amount_field,
-                    "lifecycle_emissions_g_co2e_per_kwh",
-                    "placed_in_service_date", "construction_begin_date",
-                    "produced_in_us", "nameplate_capacity_mw", "pwa_met",
-                    "specified_foreign_entity", "foreign_influenced_entity",
-                    "material_assistance_from_pfe", "technology",
-                    "tax_exempt_bond_financing_percent"]
-        if credit == "45Y":
-            required.extend(["disposition", "claimed_conflicting_credit"])
-        else:
-            required.extend(["claimed_45y", "domestic_content_met",
-                             "energy_community", "low_income_bonus_percentage_points",
-                             "low_income_allocation_received",
-                             "low_income_allocation_ratio_percent"])
+    def _electricity_common(self, credit: str, facts: dict) -> tuple[Optional[dict], dict]:
+        required = REQUIRED_FACTS[credit]
         missing = self._missing(facts, required)
         if missing:
             return self._indeterminate(credit, facts, missing), {}
         year = _year(facts["tax_year"])
-        if credit == "48E" and year not in {2025, 2026}:
+        if credit == "48E" and not 2025 <= year <= 2033:
             raise ValidationError("tax year is not in the pinned 48E pack",
-                                  "tax_year", year, "2025|2026")
+                                  "tax_year", year, "2025..2033")
         tax_year_begin = _date(facts["tax_year_begin_date"],
                                "tax_year_begin_date")
         placed = _date(facts["placed_in_service_date"], "placed_in_service_date")
@@ -545,7 +682,9 @@ class TaxCreditEngineCore:
         fie = _bool(facts["foreign_influenced_entity"], "foreign_influenced_entity")
         material_pfe = _bool(facts["material_assistance_from_pfe"],
                              "material_assistance_from_pfe")
-        technology = str(facts["technology"]).lower()
+        technology = str(facts["technology"]).strip().lower().replace(" ", "_")
+        fuel_cell = (credit == "48E" and technology in {"fuel_cell", "fuel_cells"}
+                     and construction >= date(2026, 1, 1))              # TC12
         bond = _decimal(facts["tax_exempt_bond_financing_percent"],
                         "tax_exempt_bond_financing_percent", minimum=Decimal("0"))
         if bond > 100:
@@ -554,10 +693,16 @@ class TaxCreditEngineCore:
                                   "0..100")
         flags: list = []
         self._flag(flags, f"{credit}-US", produced_us, "facility/production is in US")
-        self._flag(flags, f"{credit}-EMISSIONS", emissions <= 0,
+        self._flag(flags, f"{credit}-EMISSIONS", fuel_cell or emissions <= 0,
+                   "zero-emissions test does not apply to fuel cells begun after 2025"
+                   if fuel_cell else
                    "greenhouse-gas emissions rate must be no greater than zero")
         self._flag(flags, f"{credit}-PLACED", placed >= date(2025, 1, 1),
                    "qualified facility/property placed in service after 2024")
+        year_end = self._after_tax_year(tax_year_begin)
+        if credit == "45Y":                                              # TC11
+            self._flag(flags, "45Y-IN-SERVICE", placed < year_end,
+                       "facility is in service by the end of the tax year")
         entity_restriction_applies = tax_year_begin > date(2025, 7, 4)
         entity_ok = not entity_restriction_applies or (not sfe and not fie)
         self._flag(flags, f"{credit}-ENTITY", entity_ok,
@@ -573,11 +718,12 @@ class TaxCreditEngineCore:
         context = {"year": year, "placed": placed, "construction": construction,
                    "tax_year_begin": tax_year_begin,
                    "emissions": emissions, "capacity": capacity, "pwa": pwa,
-                   "flags": flags, "bond": bond}
+                   "flags": flags, "bond": bond, "fuel_cell": fuel_cell,
+                   "in_tax_year": tax_year_begin <= placed < year_end}
         return None, context
 
     def _calculate_45y(self, facts: dict) -> dict:
-        early, c = self._electricity_common("45Y", facts, "kwh")
+        early, c = self._electricity_common("45Y", facts)
         if early is not None:
             return early
         year = c["year"]
@@ -604,9 +750,10 @@ class TaxCreditEngineCore:
         bond_reduction = min(c["bond"], Decimal("15"))
         reduction_factor = (Decimal("100") - bond_reduction) / Decimal("100")
         amount = kwh * rate * reduction_factor if eligible else Decimal("0")
-        assumptions = []
+        assumptions = ["The energy community and domestic content increases are not "
+                       "included, so a project that qualifies for them may earn more."]
         if rates.get("derived"):
-            assumptions.append("2026 45Y rate is the pinned statutory inflation/rounding derivation; refresh when superseded by later IRS guidance.")
+            assumptions.append("This rate is a statutory inflation derivation, not yet an IRS-published amount.")
         return self._finalize("45Y", facts, {
             "calculation_status": "eligible" if eligible else "ineligible",
             "credit_amount_usd": _money(amount),
@@ -623,7 +770,7 @@ class TaxCreditEngineCore:
         })
 
     def _calculate_48e(self, facts: dict) -> dict:
-        early, c = self._electricity_common("48E", facts, "qualified_investment_usd")
+        early, c = self._electricity_common("48E", facts)
         if early is not None:
             return early
         investment = _decimal(facts["qualified_investment_usd"],
@@ -665,6 +812,20 @@ class TaxCreditEngineCore:
             percent += Decimal(rules["energy_community_bonus_percentage_points"][rate_class])
         effective_low_income = low_income * allocation_ratio / Decimal("100")
         percent += effective_low_income
+        assumptions = []
+        if c["fuel_cell"]:                                               # TC12
+            percent, rate_class = Decimal("30"), "fuel_cell_flat"
+            effective_low_income = Decimal("0")
+            assumptions.append(
+                "Fuel cells that begin construction after 2025 use the flat 30% rate in "
+                "section 48E(j); bonus percentages do not apply.")
+        if not c["in_tax_year"]:                                         # TC11
+            assumptions.append(
+                f"The property is placed in service on {c['placed'].isoformat()}, outside the "
+                "tax year given. The credit belongs to the tax year that includes that date.")
+        if c["year"] > 2026:
+            assumptions.append("A future tax year is calculated under the law in this rule "
+                               "pack; Congress or Treasury may change it.")
         bond_reduction = min(c["bond"], Decimal("15"))
         reduction_factor = (Decimal("100") - bond_reduction) / Decimal("100")
         eligible = all(f["status"] == "pass" for f in c["flags"])
@@ -677,8 +838,8 @@ class TaxCreditEngineCore:
                      "rate_class": rate_class,
                      "low_income_effective_percentage_points": _plain(effective_low_income),
                      "tax_exempt_bond_reduction_percent": _plain(bond_reduction)},
-            "tier": "increased" if increased else "base",
-            "eligibility_flags": c["flags"], "assumptions": [],
+            "tier": rate_class,
+            "eligibility_flags": c["flags"], "assumptions": assumptions,
             "audit_trail": [{"rule_id": "48E-PERCENTAGE",
                              "formula": "investment × total percentage × bond reduction",
                              "operands": {"qualified_investment_usd": _plain(investment),
@@ -688,11 +849,7 @@ class TaxCreditEngineCore:
         })
 
     def _calculate_45x(self, facts: dict) -> dict:
-        required = ["tax_year", "tax_year_begin_date", "component_type", "produced_in_us",
-                    "sold_to_unrelated_person", "related_party_election",
-                    "substantially_transformed", "meets_component_definition",
-                    "claimed_48c", "specified_foreign_entity",
-                    "foreign_influenced_entity", "material_assistance_from_pfe"]
+        required = REQUIRED_FACTS["45X"]
         missing = self._missing(facts, required)
         if missing:
             return self._indeterminate("45X", facts, missing)

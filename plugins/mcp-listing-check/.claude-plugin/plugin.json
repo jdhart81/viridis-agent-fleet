@@ -1,0 +1,12 @@
+{
+  "name": "mcp-listing-check",
+  "version": "1.0.0",
+  "description": "Check your MCP server against the published Claude and ChatGPT listing rules, find why it was rejected, and scan its tools for security warning signs.",
+  "author": {
+    "name": "Viridis Security",
+    "url": "https://viridis-security.com"
+  },
+  "homepage": "https://viridis-security.com/listing-ready",
+  "repository": "https://github.com/jdhart81/viridis-agent-fleet",
+  "license": "Apache-2.0"
+}

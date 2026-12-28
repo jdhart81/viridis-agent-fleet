@@ -10,11 +10,42 @@ QT6  Unknown assemblies/materials and missing dimensions fail closed.
 QT7  Purchase quantities round conservatively to a recorded increment.
 QT8  Canonical inputs, pack lineage, and results form a reproducible audit hash.
 QT9  Assembly, trade, and grand rollups conserve independently by unit.
+QT11 A dimension written as one "<number> <unit>" string ("20 ft", "4in") is
+     read as {value, unit} only when the unit names a unit of that dimension's
+     own conversion group; a second unit given for it must name the same pack
+     unit. Anything else (no unit, ' or ", "20 ft 6 in") fails as before.
+QT12 An item that states no unit_system anywhere takes it from its own
+     dimensions' explicit units, only when every one of them that names a pack
+     unit belongs to the same pack unit system; geometry then records
+     unit_system_basis "dimension_units". A stated unit_system is never
+     overridden; mixed systems, or no unit-bearing dimension, fail as before.
+     unit_system feeds no arithmetic: every conversion uses each dimension's
+     own unit (QT5), so quantities equal the same item with it stated.
+QT14 A size with one comma that fits two readings ("1,200 m": 1200 m or 1.2 m)
+     is refused with a question that names both and no example of either, so
+     a reading is never picked for the caller.
+QT15 Finishes (tile, flooring, trim, cabinets) use only sizes the caller
+     gives: tile size, box coverage and stock length are never assumed. Tile
+     joints are ignored, so a count is never lowered for grout. Cabinets are
+     linear feet of run, never a count of cabinets. Openings wider than the
+     run are refused.
+QT16 A dimension named with its unit as a suffix ("length_ft": 20,
+     "thickness_in": 4, "area_sq_ft": 500) is read as that dimension with
+     that unit ({"value": 20, "unit": "ft"}) only when the name before the
+     suffix is a pack dimension (required or optional), the full name is
+     not, and the suffix names a
+     pack unit in exactly one conversion group. The same dimension sent both
+     ways, or a mapped unit that disagrees, is refused, never picked. The
+     names read are recorded in geometry.dimension_names_read. When
+     unit_system still cannot be determined, the refusal names the dimensions
+     that carry no unit, so one retry can succeed. unit_system spellings are
+     read case-insensitively ("Imperial", "Metric").
 """
 
 from __future__ import annotations
 
 import hashlib
+import re
 import json
 import logging
 from copy import deepcopy
@@ -25,8 +56,8 @@ from pathlib import Path
 from typing import Any, Optional
 
 
-VERSION = "0.1.0"
-DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "material_pack.v0.1.0.json"
+VERSION = "0.2.0"
+DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "material_pack.v0.2.0.json"
 _RAW_PACK = DATA_PATH.read_bytes()
 PACK = json.loads(_RAW_PACK)
 MATERIAL_PACK_SHA256 = hashlib.sha256(_RAW_PACK).hexdigest()
@@ -69,6 +100,312 @@ FIRST_CALL_HELP = {
 }
 
 
+# QT10: common spellings of the pack's own units. Each maps to exactly one
+# pack key and is used only inside the conversion group that owns that key,
+# so an alias never changes which factor is applied (lossless). Ambiguous
+# spellings ("ton", "t", "'") are deliberately absent.
+UNIT_ALIASES = {
+    "length_ft": {
+        "ft": ("feet", "foot", "ft.", "lin ft", "linear ft", "linear feet",
+               "linear foot"),
+        "lf": ("l.f.", "lnft"),
+        "in": ("inch", "inches", "in."),
+        "yd": ("yard", "yards", "yds"),
+        "m": ("meter", "meters", "metre", "metres"),
+        "cm": ("centimeter", "centimeters", "centimetre", "centimetres"),
+        "mm": ("millimeter", "millimeters", "millimetre", "millimetres"),
+    },
+    "area_ft2": {
+        "ft2": ("sqft", "sq ft", "sq.ft", "sq. ft", "sq. ft.", "sq ft.",
+                "square feet", "square foot", "ft^2", "ft²", "feet2",
+                "sq feet", "sq foot"),
+        "sf": ("s.f.",),
+        "yd2": ("sq yd", "sqyd", "sq yds", "square yard", "square yards",
+                "yd^2", "yd²"),
+        "m2": ("sqm", "sq m", "sq. m", "square meter", "square meters",
+               "square metre", "square metres", "m^2", "m²"),
+        "cm2": ("sq cm", "square centimeter", "square centimeters",
+                "square centimetre", "square centimetres", "cm^2", "cm²"),
+    },
+    "volume_ft3": {
+        "ft3": ("cu ft", "cuft", "cubic feet", "cubic foot", "ft^3", "ft³"),
+        "yd3": ("cy", "cu yd", "cuyd", "cubic yard", "cubic yards", "yd^3",
+                "yd³"),
+        "m3": ("cu m", "cubic meter", "cubic meters", "cubic metre",
+               "cubic metres", "m^3", "m³"),
+        "liter": ("l", "liters", "litres", "ltr"),
+    },
+    "mass_lb": {
+        "lb": ("lbs", "pound", "pounds", "lb."),
+        "short_ton": ("short ton", "short tons", "us ton", "us tons"),
+        "kg": ("kgs", "kilogram", "kilograms"),
+        "metric_tonne": ("tonne", "tonnes", "metric ton", "metric tons"),
+    },
+}
+# QT10: unit labels that only say "this is a count" (never a dimension).
+COUNT_UNITS = frozenset({"", "count", "unitless", "each", "ea", "pcs", "pc",
+                         "piece", "pieces", "qty", "number"})
+
+
+def _canonical_unit(unit: str, group: str) -> Optional[str]:
+    """QT10: the pack key a unit spelling names inside one group, or None."""
+    table = PACK["unit_conversions"].get(group, {})
+    if unit in table:
+        return unit
+    spelled = " ".join(str(unit).strip().lower().split())
+    if spelled in table:
+        return spelled
+    for key, spellings in UNIT_ALIASES.get(group, {}).items():
+        if key in table and spelled in spellings:
+            return key
+    return None
+
+
+# QT11: one decimal number, then a unit made of letters, spaces, dots, ^ and
+# the superscripts. Quote marks (feet/inches) are deliberately not accepted.
+_NUMBER_UNIT = re.compile(
+    r"^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*"
+    r"([A-Za-z][A-Za-z0-9 .\^\u00b2\u00b3]*?)\s*$")
+
+
+def _split_number_unit(raw: Any, group: str) -> Optional[tuple[str, str]]:
+    """QT11: ("20", "ft") for "20 ft" when "ft" is a unit of ``group``."""
+    if not isinstance(raw, str):
+        return None
+    match = _NUMBER_UNIT.match(raw)
+    if not match or _canonical_unit(match.group(2), group) is None:
+        return None
+    return match.group(1), match.group(2)
+
+
+# QT13: a dimension the engine cannot read is still refused exactly as before
+# (same field, same value), but the message says what could not be read and
+# gives a corrected {value, unit} example the caller can send back. Nothing
+# here is ever used to compute: the example is text in the error only.
+_EXAMPLE_UNITS = {"length_ft": ("ft", "m"), "area_ft2": ("ft2", "m2"),
+                  "volume_ft3": ("yd3", "m3"), "mass_lb": ("lb", "kg")}
+_THOUSANDS = re.compile(r"^\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?)\s*(.*?)\s*$")
+_PLAIN_NUMBER = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*$")
+# QT14: one comma, then exactly three digits: thousands or a decimal comma.
+# A leading zero ("0,500") cannot start a thousands group, so it is not one.
+_TWO_READINGS = re.compile(r"^\s*([1-9]\d{0,2}),(\d{3})(?![\d,.])\s*(.*?)\s*$")
+_DECIMAL_COMMA = re.compile(r"^\s*0,(\d{3})(?![\d,.])\s*(.*?)\s*$")
+_FEET_INCHES = re.compile(
+    r"""^\s*(\d+)\s*(?:'|ft\.?|feet|foot)\s*-?\s*(\d+(?:\.\d+)?)\s*(?:"|''|in\.?|inch|inches)\s*$""",
+    re.IGNORECASE)
+_FEET_MARK = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*'\s*$")
+_INCH_MARK = re.compile(r"""^\s*(\d+(?:\.\d+)?)\s*(?:"|'')\s*$""")
+
+
+def _example(value: str, unit: str) -> str:
+    return json.dumps({"value": value, "unit": unit})
+
+
+def _which_number_question(name: str, raw: Any, group: str,
+                           unit: Optional[str] = None) -> Optional[str]:
+    """QT14: the question for a size that fits two readings, else None.
+
+    ``unit`` is a unit given beside the value. If the text itself carries a
+    different one, this is not the caller's only problem and None is returned.
+    """
+    match = _TWO_READINGS.match(raw) if isinstance(raw, str) else None
+    if not match:
+        return None
+    whole, digits, tail = match.groups()
+    written = tail if tail and _canonical_unit(tail, group) else None
+    if unit is not None:
+        if tail and (written is None or
+                     _canonical_unit(tail, group) != _canonical_unit(unit, group)):
+            return None
+        written = written or (unit if _canonical_unit(unit, group) else None)
+    label = f" {written}" if written else ""
+    thousands, decimal = whole + digits, _plain(Decimal(f"{whole}.{digits}"))
+    shown = raw if len(raw) <= 40 else raw[:37] + "..."
+    return (f"dimension '{name}' {shown!r} is not read because its comma fits two "
+            f"sizes: which one is meant, {thousands}{label} or {decimal}{label}? "
+            f"They differ 1,000 times, so check the source instead of guessing, "
+            f"then send that number without a comma, "
+            + ("with the same unit" if written else "with its unit ("
+               + ", ".join(sorted(PACK["unit_conversions"].get(group, {}))) + ")")
+            + ", as {value, unit}")
+
+
+def _unreadable_dimension_message(name: str, raw: Any, group: str) -> str:
+    """QT13: why ``raw`` was not read for dimension ``name``, with an example."""
+    first, metric = _EXAMPLE_UNITS.get(group, ("ft", "m"))
+    units = ", ".join(sorted(PACK["unit_conversions"].get(group, {})))
+    if isinstance(raw, (int, float, Decimal)) and not isinstance(raw, bool):
+        raw = str(raw)
+    text = str(raw)
+    shown = text if len(text) <= 40 else text[:37] + "..."
+    plain = _PLAIN_NUMBER.match(text)
+    if plain:
+        number = plain.group(1)
+        return (f"dimension '{name}' has no explicit unit: {shown!r} is a number "
+                f"without a unit. Send it with its unit, for example "
+                f"{_example(number, first)} or {_example(number, metric)}")
+    if group == "length_ft":
+        both = _FEET_INCHES.match(text)
+        if both:
+            inches = Decimal(both.group(1)) * 12 + Decimal(both.group(2))
+            return (f"dimension '{name}' {shown!r} is not read: send one number and "
+                    f"one unit, for example {_example(_plain(inches), 'in')}")
+        feet = _FEET_MARK.match(text)
+        if feet:
+            return (f"dimension '{name}' {shown!r} is not read: foot and inch marks "
+                    f"(' and \") are not read; for example "
+                    f"{_example(feet.group(1), 'ft')}")
+        inch = _INCH_MARK.match(text)
+        if inch:
+            return (f"dimension '{name}' {shown!r} is not read: foot and inch marks "
+                    f"(' and \") are not read; for example "
+                    f"{_example(inch.group(1), 'in')}")
+    question = _which_number_question(name, text, group)          # QT14
+    if question:
+        return question
+    decimal = _DECIMAL_COMMA.match(text)
+    grouped = None if text.lstrip().startswith("0") else _THOUSANDS.match(text)
+    if decimal or grouped:
+        number = (f"0.{decimal.group(1)}" if decimal
+                  else grouped.group(1).replace(",", ""))
+        tail = (decimal or grouped).group(2)
+        examples = (_example(number, tail) if tail and _canonical_unit(tail, group)
+                    else f"{_example(number, first)} or {_example(number, metric)}")
+        return (f"dimension '{name}' {shown!r} is not read: write the number "
+                f"without commas, for example {examples}")
+    return (f"dimension '{name}' {shown!r} is not one number followed by one unit "
+            f"this tool reads for {name} ({units}); for example "
+            f"{_example('20', first)} or {_example('6', metric)}")
+
+
+def _unit_system_of(unit: Any) -> Optional[str]:
+    """QT12: the pack unit system a unit spelling belongs to, or None."""
+    for group in PACK["unit_conversions"]:
+        canonical = _canonical_unit(str(unit), group)
+        if canonical is None:
+            continue
+        for system, units in PACK["unit_systems"].items():
+            if canonical in units:
+                return system
+    return None
+
+
+def _pack_dimension_names() -> frozenset:
+    """QT16: every dimension name an assembly in the pack reads."""
+    names = set()
+    for assembly in PACK["assemblies"].values():
+        for entry in ((assembly.get("required_dimensions") or [])
+                      + (assembly.get("optional_dimensions") or [])):
+            for part in re.split(r"\s+OR\s+|\s+and\s+", str(entry)):
+                if part.strip():
+                    names.add(part.strip())
+    return frozenset(names)
+
+
+PACK_DIMENSION_NAMES = _pack_dimension_names()
+
+
+def _suffix_unit(suffix: str) -> Optional[str]:
+    """QT16: the unit a name suffix spells, when it names a pack unit in
+    exactly one conversion group; else None (never guessed)."""
+    spelled = suffix.replace("_", " ")
+    hits = {group for group in PACK["unit_conversions"]
+            if _canonical_unit(spelled, group) is not None}
+    return spelled if len(hits) == 1 else None
+
+
+def _read_unit_suffixed_names(dimensions: dict,
+                              dimension_units: dict) -> tuple[dict, dict]:
+    """QT16: {"length_ft": 20} -> {"length": {"value": 20, "unit": "ft"}}.
+
+    Returns the dimensions to use and {sent_name: dimension_name} for each
+    name read. Anything that does not fit the rule is left exactly as sent.
+    """
+    out, read = dict(dimensions), {}
+    for key in list(dimensions):
+        name = str(key)
+        if name in PACK_DIMENSION_NAMES or "_" not in name:
+            continue
+        value = dimensions[key]
+        if isinstance(value, (dict, list, bool)) or value in (None, ""):
+            continue
+        parts = name.split("_")
+        for cut in range(len(parts) - 1, 0, -1):
+            base, suffix = "_".join(parts[:cut]), "_".join(parts[cut:])
+            if base not in PACK_DIMENSION_NAMES:
+                continue
+            unit = _suffix_unit(suffix)
+            if unit is None:
+                break
+            if base in dimensions or base in out:
+                raise ValidationError(
+                    f"dimension '{base}' was sent twice, as '{base}' and as "
+                    f"'{name}'; send it once, for example "
+                    f"\"{base}\": {{\"value\": \"{value}\", \"unit\": \"{unit}\"}}",
+                    name, value, "one value per dimension")
+            mapped = dimension_units.get(base)
+            if mapped not in (None, ""):
+                groups = [g for g in PACK["unit_conversions"]
+                          if _canonical_unit(unit, g) is not None]
+                if _canonical_unit(str(mapped), groups[0]) != _canonical_unit(unit, groups[0]):
+                    raise ValidationError(
+                        f"dimension '{name}' names unit '{unit}' but "
+                        f"dimension_units maps '{base}' to '{mapped}'; send one unit",
+                        name, value, "one unit per dimension")
+            out.pop(key)
+            out[base] = {"value": value, "unit": unit}
+            read[name] = base
+            break
+    return out, read
+
+
+def _unitless_names(dimensions: dict, dimension_units: dict) -> list:
+    """QT16: dimension names sent with no unit of their own or mapped."""
+    names = []
+    for name, entry in dimensions.items():
+        if isinstance(entry, dict):
+            if entry.get("unit") or dimension_units.get(name):
+                continue
+            raw = entry.get("value")
+        else:
+            if dimension_units.get(name):
+                continue
+            raw = entry
+        if isinstance(raw, str) and any(_split_number_unit(raw, g)
+                                        for g in PACK["unit_conversions"]):
+            continue
+        names.append(str(name))
+    return names
+
+
+def _dimension_unit_spellings(dimensions: dict, dimension_units: dict) -> list:
+    """QT12: the units the caller wrote for each dimension, as sent."""
+    spellings = []
+    for name, entry in dimensions.items():
+        raw = entry.get("value") if isinstance(entry, dict) else entry
+        if isinstance(entry, dict) and entry.get("unit"):
+            spellings.append(entry["unit"])
+        elif dimension_units.get(name):
+            spellings.append(dimension_units[name])
+        if isinstance(raw, str):
+            for group in PACK["unit_conversions"]:
+                embedded = _split_number_unit(raw, group)
+                if embedded:
+                    spellings.append(embedded[1])
+                    break
+    return spellings
+
+
+def _is_count_unit(unit: Any, name: str) -> bool:
+    """QT10: a count's unit may be a count word or the count's own name."""
+    spelled = " ".join(str(unit).strip().lower().split())
+    return (spelled in COUNT_UNITS or spelled == name
+            or spelled == name.rstrip("s") or spelled == name.rstrip("s") + "s")
+
+
+NO_QUANTITY_ITEMS_NAMED = 5          # NC3: named in the message; all are listed beside it
+
+
 @dataclass
 class AgentConfig:
     name: str = "quantity-takeoff-agent"
@@ -83,6 +420,20 @@ class ValidationError(ValueError):
         self.field = field
         self.value = value
         self.constraint = constraint
+
+
+_PITCH_SPELLING = re.compile(
+    r"^\s*(\d+)(?:\.0+)?\s*(?::|/|-?\s*in\s*-?|\s+on\s+)\s*12(?:\.0+)?\s*(?:pitch)?\s*$",
+    re.IGNORECASE)
+
+
+def _pitch_key(text: str) -> str:
+    """QT11: read a rise-per-12 pitch written as 6/12, 6 in 12, 6-in-12 or
+    6:12 as the pack's own key "6:12". Only an explicit run of 12 is read;
+    bare numbers, degrees, percents and other runs are returned unchanged
+    (and so stay indeterminate): nothing is guessed."""
+    match = _PITCH_SPELLING.match(text)
+    return f"{int(match.group(1))}:12" if match else text
 
 
 class IndeterminateError(ValueError):
@@ -265,19 +616,63 @@ class QuantityTakeoffCore:
                 "timestamp": _now()}
 
     async def _paid_preflight(self, payload):
-        """NC1: a request that lacks the inputs this tool computes from is
-        answered before any quota, credit or seat call is spent. The answer is
-        the engine's own error with first_call_help. Anything the engine can
-        attempt returns None here and takes the normal path."""
+        """NC1: a request the engine refuses, for missing inputs or for a value
+        it cannot read, is answered before any quota, credit, seat call or
+        x402 payment is spent. The answer is the engine's own error with
+        first_call_help, from the engine's own code, so the two cannot differ.
+        Anything the engine can answer returns None and takes the normal path."""
         if not isinstance(payload, dict) or payload.get("action") not in {"calculate_takeoff"}:
-            return None
-        if isinstance(payload.get("items"), list):
             return None
         # The class's own process, not an instance wrapper: no gate, no seal.
         answer = await type(self).process(self, dict(payload))
         if isinstance(answer, dict) and answer.get("status") == "error":
             return answer
         return None
+
+    async def _direct_paid_preflight(self, payload):
+        """NC3: NC1 for a route that cannot give a payment back (direct x402, A2A).
+
+        The in-band gate returns what paid for an answer that determined nothing
+        (NC2). A settled x402 payment cannot be returned that way, so a takeoff
+        without one quantity, usually because a size was left out, is refused
+        here first. A partial takeoff has quantities the buyer can use: it passes."""
+        if not isinstance(payload, dict) or payload.get("action") not in {"calculate_takeoff"}:
+            return None
+        answer = await type(self).process(self, dict(payload))
+        if not isinstance(answer, dict):
+            return None
+        if answer.get("status") == "error":
+            return answer
+        data = answer.get("data") or {}
+        if data.get("takeoff_status") != "indeterminate":
+            return None
+        return self._no_quantity_error(data["indeterminate"])
+
+    def _no_quantity_error(self, stuck: list) -> dict:
+        """NC3: name each item that stopped the takeoff and every size it needs."""
+        named = []
+        for item in stuck[:NO_QUANTITY_ITEMS_NAMED]:
+            assembly = item["assembly"]
+            known = PACK["assemblies"].get(assembly) if isinstance(assembly, str) else None
+            text = f"item '{str(item['id'])[:60]}'"
+            if known:
+                text += f" ({assembly})"
+            text += f": {str(item['reason'])[:200]}"
+            if known and str(item["reason"]).startswith("missing required dimension"):
+                text += f"; {assembly} needs {', '.join(known['required_dimensions'])}"
+            named.append(text)
+        if len(stuck) > len(named):
+            named.append(f"and {len(stuck) - len(named)} more, listed in 'indeterminate'")
+        return {
+            **self._err(
+                "no quantity can be worked out from this request, so it is refused "
+                "before payment. " + ". ".join(named) + ". Correct it and send it again",
+                error_type="ValidationError", field=stuck[0]["field"],
+                value=stuck[0]["value"], constraint="at least one item with a quantity"),
+            "takeoff_status": "indeterminate",
+            "indeterminate": deepcopy(stuck),
+            "first_call_help": deepcopy(FIRST_CALL_HELP),
+        }
 
     async def process(self, input_data: dict) -> dict:
         """FC1: a calculation that fails or computes nothing returns a working example.
@@ -399,13 +794,29 @@ class QuantityTakeoffCore:
         return {"material_pack": deepcopy(PACK), "sha256": MATERIAL_PACK_SHA256}
 
     @staticmethod
-    def _normalize_unit_system(value: Any) -> str:
+    def _normalize_unit_system(value: Any, unitless: Optional[list] = None,
+                               mixed: bool = False) -> str:
         aliases = {"imperial": "imperial", "us": "imperial", "US": "imperial",
                    "si": "SI", "SI": "SI", "metric": "SI"}
         normalized = aliases.get(value)
+        if not normalized and isinstance(value, str):                   # QT16
+            normalized = {"imperial": "imperial", "us": "imperial",
+                          "si": "SI", "metric": "SI"}.get(value.strip().lower())
         if not normalized:
-            raise ValidationError("unit_system must be explicit", "unit_system", value,
-                                  "imperial|SI")
+            message = "unit_system must be explicit"
+            if value in (None, "") and mixed:                           # QT16
+                message += (": the dimensions mix imperial and SI units, so state "
+                            "unit_system \"imperial\" or \"SI\" on the item")
+            elif value in (None, "") and unitless:
+                shown = ", ".join(unitless[:6])
+                message += (f": no unit_system was stated and these dimensions carry "
+                            f"no unit: {shown}. Send each with its unit, for example "
+                            f"\"{unitless[0]}\": {{\"value\": \"20\", \"unit\": \"ft\"}}; "
+                            f"unit_system is then read from the units (or state "
+                            f"unit_system \"imperial\" or \"SI\" and still give each unit)")
+            elif value not in (None, ""):
+                message += ': use "imperial" or "SI"'
+            raise ValidationError(message, "unit_system", value, "imperial|SI")
         return normalized
 
     @staticmethod
@@ -503,21 +914,41 @@ class QuantityTakeoffCore:
             dimensions = dimensions["values"]
         if not isinstance(dimensions, dict):
             raise IndeterminateError("missing required dimensions", "dimensions", dimensions)
-        unit_system = self._normalize_unit_system(unit_system or dimensions.get("unit_system"))
+        unit_system = unit_system or dimensions.get("unit_system")
         dimensions = {key: value for key, value in dimensions.items()
                       if key not in {"unit_system", "units", "values"}}
-        return {"dimensions": dimensions, "dimension_units": dimension_units,
-                "unit_system": unit_system, "measurement_source": measurement_source,
-                "conversions": []}
+        dimensions, names_read = _read_unit_suffixed_names(            # QT16
+            dimensions, dimension_units)
+        basis = None
+        systems = set()
+        if unit_system in (None, ""):                                  # QT12
+            systems = {_unit_system_of(unit) for unit in
+                       _dimension_unit_spellings(dimensions, dimension_units)} - {None}
+            if len(systems) == 1:
+                unit_system, basis = systems.pop(), "dimension_units"
+        unit_system = self._normalize_unit_system(
+            unit_system, _unitless_names(dimensions, dimension_units),
+            mixed=len(systems) > 1)
+        ctx = {"dimensions": dimensions, "dimension_units": dimension_units,
+               "unit_system": unit_system, "measurement_source": measurement_source,
+               "conversions": []}
+        if basis:
+            ctx["unit_system_basis"] = basis
+        if names_read:
+            ctx["dimension_names_read"] = names_read
+        return ctx
 
     @staticmethod
     def _convert(value: Decimal, from_unit: str, to_unit: str,
                  group: str) -> Decimal:
         table = PACK["unit_conversions"].get(group, {})
-        if from_unit not in table or to_unit not in table:
-            raise ValidationError(f"no bundled conversion from {from_unit} to {to_unit}",
-                                  "unit", from_unit, f"convertible to {to_unit}")
-        return value * Decimal(table[from_unit]) / Decimal(table[to_unit])
+        canonical = _canonical_unit(from_unit, group)
+        if canonical is None or to_unit not in table:
+            raise ValidationError(
+                f"no bundled conversion from {from_unit} to {to_unit}; use one of "
+                + ", ".join(sorted(table)), "unit", from_unit,
+                f"convertible to {to_unit}")
+        return value * Decimal(table[canonical]) / Decimal(table[to_unit])
 
     def _dim(self, ctx: dict, name: str, to_unit: str, group: str) -> Decimal:
         dimensions = ctx["dimensions"]
@@ -525,25 +956,62 @@ class QuantityTakeoffCore:
             raise IndeterminateError(f"missing required dimension: {name}", name, None)
         entry = dimensions[name]
         if isinstance(entry, dict):
-            if "value" not in entry or not entry.get("unit"):
-                raise ValidationError(f"dimension '{name}' requires value and unit", name,
-                                      entry, "{value, unit}")
-            raw, unit = entry["value"], str(entry["unit"])
+            embedded = _split_number_unit(entry.get("value"), group)   # QT11
+            if embedded and not entry.get("unit"):
+                mapped = ctx["dimension_units"].get(name)
+                if mapped:     # QT11: a unit mapped for it must agree too
+                    raw, unit = self._same_unit(name, embedded, str(mapped), group), str(mapped)
+                else:
+                    raw, unit = embedded
+            else:
+                if "value" not in entry or not entry.get("unit"):
+                    message = f"dimension '{name}' requires value and unit"
+                    if entry.get("value") not in (None, "") and not entry.get("unit"):
+                        message += " (" + _unreadable_dimension_message(   # QT13
+                            name, entry.get("value"), group) + ")"
+                    raise ValidationError(message, name, entry, "{value, unit}")
+                raw, unit = entry["value"], str(entry["unit"])
+                if embedded:
+                    raw = self._same_unit(name, embedded, unit, group)
         else:
             unit = ctx["dimension_units"].get(name)
-            if not unit:
-                raise ValidationError(f"dimension '{name}' has no explicit unit", name,
-                                      entry, "{value, unit} or dimension_units mapping")
-            raw = entry
+            embedded = _split_number_unit(entry, group)                # QT11
+            if embedded and unit:
+                raw = self._same_unit(name, embedded, str(unit), group)
+            elif embedded:
+                raw, unit = embedded
+            else:
+                if not unit:
+                    raise ValidationError(                                # QT13
+                        _unreadable_dimension_message(name, entry, group), name,
+                        entry, "{value, unit} or dimension_units mapping")
+                raw = entry
+        question = _which_number_question(name, raw, group, unit)      # QT14
+        if question:
+            raise ValidationError(question, name, raw, "finite decimal number")
         value = _decimal(raw, name, strictly_positive=True)
         converted = self._convert(value, unit, to_unit, group)
         record = {"field": name, "input_value": str(raw), "input_unit": unit,
                   "output_value": _plain(converted), "output_unit": to_unit,
                   "conversion_group": group,
                   "source_id": PACK["unit_conversions_source_id"]}
+        pack_unit = _canonical_unit(unit, group)
+        if pack_unit != unit:                                     # QT10
+            record["pack_unit"] = pack_unit
         if record not in ctx["conversions"]:
             ctx["conversions"].append(record)
         return converted
+
+    @staticmethod
+    def _same_unit(name: str, embedded: tuple[str, str], unit: str, group: str) -> str:
+        """QT11: a unit written in the value and a unit given beside it must
+        name the same pack unit; the number is then read under ``unit``."""
+        if _canonical_unit(embedded[1], group) != _canonical_unit(unit, group):
+            raise ValidationError(
+                f"dimension '{name}' gives two different units ({embedded[1]!r} in the "
+                f"value and {unit!r} beside it); send one", name,
+                f"{embedded[0]} {embedded[1]}", "one unit")
+        return embedded[0]
 
     @staticmethod
     def _count(ctx: dict, name: str, *, default: Optional[str] = None,
@@ -556,8 +1024,10 @@ class QuantityTakeoffCore:
         else:
             if isinstance(entry, dict):
                 supplied_unit = entry.get("unit")
-                if supplied_unit not in (None, "", "count", "unitless"):
-                    raise ValidationError(f"'{name}' is unitless", name, entry,
+                if supplied_unit is not None and not _is_count_unit(supplied_unit, name):
+                    raise ValidationError(f"'{name}' is unitless: send a whole number such as "
+                                          f"{{\"{name}\": 2}} or {{\"value\": 2, \"unit\": \"count\"}}",
+                                          name, entry,
                                           "unitless count")
                 raw = entry.get("value")
             else:
@@ -661,6 +1131,10 @@ class QuantityTakeoffCore:
             },
             "formula": formula, "operands": operands,
             "geometry": {"unit_system": ctx["unit_system"],
+                         **({"unit_system_basis": ctx["unit_system_basis"]}
+                            if ctx.get("unit_system_basis") else {}),
+                         **({"dimension_names_read": dict(ctx["dimension_names_read"])}
+                            if ctx.get("dimension_names_read") else {}),
                          "measurement_source": ctx["measurement_source"],
                          "conversions": deepcopy(ctx["conversions"])},
             "source_ids": sorted(all_sources),
@@ -879,16 +1353,22 @@ class QuantityTakeoffCore:
 
     def _roofing(self, item: dict, ctx: dict, item_id: str) -> list[dict]:
         area, area_operands = self._area(ctx)
-        pitch = self._text(ctx, "pitch")
+        pitch_sent = self._text(ctx, "pitch")
+        pitch = _pitch_key(pitch_sent)                                  # QT11
         pitch_factor = PACK["roof_pitch_multipliers"].get(pitch)
         if not pitch_factor:
-            raise IndeterminateError(f"roof pitch factor not in pack {PACK['pack_version']}: {pitch}",
-                                     "pitch", pitch)
+            raise IndeterminateError(
+                f"roof pitch factor not in pack {PACK['pack_version']}: {pitch_sent}; "
+                "give rise per 12 of run as one of "
+                + ", ".join(PACK["roof_pitch_multipliers"])
+                + " (\"6/12\" and \"6 in 12\" are read as \"6:12\")",
+                "pitch", pitch_sent)
         square_area = PACK["constants"]["roofing_square_area_ft2"]
         net = area / Decimal(square_area["value"]) * Decimal(pitch_factor["value"])
         definition = PACK["assemblies"]["asphalt_shingle"]
         operands = {**area_operands, "square_area_ft2": square_area["value"],
                     "pitch": pitch, "pitch_multiplier": pitch_factor["value"],
+                    **({"pitch_as_sent": pitch_sent} if pitch_sent != pitch else {}),
                     "net_squares": _plain(net)}
         return [self._line(
             item=item, item_id=item_id, assembly="asphalt_shingle", trade="roofing",
@@ -975,6 +1455,95 @@ class QuantityTakeoffCore:
             formula=definition["formula"], operands=operands,
             source_ids=set(definition["source_ids"]) | {coverage["source_id"]}, ctx=ctx)]
 
+    def _finish_line(self, item: dict, ctx: dict, item_id: str, assembly: str,
+                     material: str, unit: str, net: Decimal, operands: dict,
+                     suffix: Optional[str] = None) -> dict:
+        definition = PACK["assemblies"][assembly]
+        sources = set(definition["source_ids"])
+        if "room_perimeter_multiplier" in operands:
+            sources.add(PACK["constants"]["room_perimeter_multiplier"]["source_id"])
+        return self._line(
+            item=item, item_id=item_id, assembly=assembly, trade=definition["trade"],
+            material=material, unit=unit, net=net, formula=definition["formula"],
+            operands=operands, source_ids=sources, ctx=ctx, suffix=suffix)
+
+    @staticmethod
+    def _given(ctx: dict, name: str) -> bool:
+        return ctx["dimensions"].get(name) not in (None, "")
+
+    def _less_openings(self, ctx: dict, run: Decimal, operands: dict) -> Decimal:
+        """QT15: take door or appliance openings off a run, never below zero."""
+        if not self._given(ctx, "opening_width"):
+            return run
+        opening = self._dim(ctx, "opening_width", "ft", "length_ft")
+        if opening >= run:
+            raise ValidationError("'opening_width' must be less than the run it is taken from",
+                                  "opening_width", _plain(opening), f"< {_plain(run)} ft")
+        operands["opening_width_ft"] = _plain(opening)
+        return run - opening
+
+    def _tile(self, item: dict, ctx: dict, item_id: str) -> list[dict]:
+        area, operands = self._area(ctx)
+        length = self._dim(ctx, "tile_length", "ft", "length_ft")
+        width = self._dim(ctx, "tile_width", "ft", "length_ft")
+        net = area / (length * width)
+        operands = {**operands, "tile_length_ft": _plain(length),
+                    "tile_width_ft": _plain(width),
+                    "tile_area_ft2": _plain(length * width),
+                    "joints": "ignored", "net_tiles": _plain(net)}
+        return [self._finish_line(item, ctx, item_id, "tile", "tile", "tile", net, operands)]
+
+    def _flooring(self, item: dict, ctx: dict, item_id: str) -> list[dict]:
+        area, operands = self._area(ctx)
+        lines = [self._finish_line(item, ctx, item_id, "flooring", "flooring", "ft2",
+                                   area, dict(operands), "area")]
+        if self._given(ctx, "box_coverage"):
+            coverage = self._dim(ctx, "box_coverage", "ft2", "area_ft2")
+            net = area / coverage
+            lines.append(self._finish_line(
+                item, ctx, item_id, "flooring", "flooring_boxes", "box", net,
+                {**operands, "box_coverage_ft2": _plain(coverage),
+                 "net_boxes": _plain(net)}, "boxes"))
+        return lines
+
+    def _trim(self, item: dict, ctx: dict, item_id: str) -> list[dict]:
+        room = [self._given(ctx, name) for name in ("room_length", "room_width")]
+        if self._given(ctx, "length") and any(room):
+            raise ValidationError("send either 'length' or the room's two sides, not both",
+                                  "length", ctx["dimensions"]["length"],
+                                  "length OR room_length and room_width")
+        if any(room):
+            a = self._dim(ctx, "room_length", "ft", "length_ft")
+            b = self._dim(ctx, "room_width", "ft", "length_ft")
+            multiplier = Decimal(PACK["constants"]["room_perimeter_multiplier"]["value"])
+            run = multiplier * (a + b)
+            operands = {"room_length_ft": _plain(a), "room_width_ft": _plain(b),
+                        "room_perimeter_multiplier": _plain(multiplier),
+                        "length_ft": _plain(run), "length_basis": "room_perimeter"}
+        else:
+            run = self._dim(ctx, "length", "ft", "length_ft")
+            operands = {"length_ft": _plain(run), "length_basis": "supplied_length"}
+        net = self._less_openings(ctx, run, operands)
+        operands["net_lf"] = _plain(net)
+        lines = [self._finish_line(item, ctx, item_id, "trim", "trim", "lf", net,
+                                   dict(operands), "length")]
+        if self._given(ctx, "stock_length"):
+            stock = self._dim(ctx, "stock_length", "ft", "length_ft")
+            pieces = net / stock
+            lines.append(self._finish_line(
+                item, ctx, item_id, "trim", "trim_pieces", "piece", pieces,
+                {**operands, "stock_length_ft": _plain(stock),
+                 "net_pieces": _plain(pieces)}, "pieces"))
+        return lines
+
+    def _cabinets(self, item: dict, ctx: dict, item_id: str) -> list[dict]:
+        run = self._dim(ctx, "length", "ft", "length_ft")
+        operands = {"length_ft": _plain(run)}
+        net = self._less_openings(ctx, run, operands)
+        operands["net_lf"] = _plain(net)
+        return [self._finish_line(item, ctx, item_id, "cabinets", "cabinets", "lf",
+                                  net, operands)]
+
     def _calculate_item(self, item: dict, options: dict, index: int) -> list[dict]:
         assembly = str(item.get("assembly", ""))
         if not assembly:
@@ -1002,6 +1571,14 @@ class QuantityTakeoffCore:
             return self._sitework(item, ctx, assembly, item_id)
         if assembly == "paint":
             return self._paint(item, ctx, item_id)
+        if assembly == "tile":
+            return self._tile(item, ctx, item_id)
+        if assembly == "flooring":
+            return self._flooring(item, ctx, item_id)
+        if assembly == "trim":
+            return self._trim(item, ctx, item_id)
+        if assembly == "cabinets":
+            return self._cabinets(item, ctx, item_id)
         raise IndeterminateError(f"assembly not implemented in pack {PACK['pack_version']}: {assembly}",
                                  "assembly", assembly)
 

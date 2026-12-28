@@ -102,9 +102,10 @@ try:
                          "dated on or before it is used and recorded on the line."))
         mobile_source_class: Optional[str] = Field(
             None, description=("Only for mobile fuels. on_road for trucks, vans and "
-                               "cars (either fuel); nonroad_four_stroke for non-road "
-                               "gasoline equipment; nonroad for non-road diesel "
-                               "equipment."))
+                               "cars. For off-road equipment, the kind: ships_boats, "
+                               "agricultural, construction_mining, lawn_garden, "
+                               "industrial_commercial or recreational (gasoline is "
+                               "four-stroke)."))
         flight_haul: Optional[str] = Field(
             None, description=("Only for business_travel_air: short (under 300 miles "
                                "per flight), medium (300 to 2300 miles) or long (2300 "

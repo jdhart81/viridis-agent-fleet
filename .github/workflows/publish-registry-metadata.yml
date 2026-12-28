@@ -3,12 +3,14 @@ name: Publish registry metadata
 # Republishes every MCP Registry entry that scripts/registry_metadata.py
 # manages (icon, title, website, clean description, hosted-build version).
 # Entries in its HOLD list are skipped. Run by pushing a tag
-# registry-meta-v<anything>, e.g. registry-meta-v20261116. Only listings newer
+# registry-meta-v<anything>, e.g. registry-meta-v20261116, or with the "Run
+# workflow" button, from main only. Only listings newer
 # than the registry's latest are published; the rest are skipped.
 on:
   push:
     tags:
       - "registry-meta-v*"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,6 +18,7 @@ permissions:
 
 jobs:
   publish:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
