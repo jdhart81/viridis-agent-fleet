@@ -6,7 +6,7 @@ queue #3). Keeping data here and business logic in core.py means the
 dataset can be updated without touching or risk-of-breaking the processing
 code, and vice versa.
 
-Design: zero imports. All types (Regulation, Jurisdiction, Sector, datetime)
+Design: no imports outside this package. All types (Regulation, Jurisdiction, Sector, datetime)
 are injected by the caller via build_regulations(). This avoids the circular
 import that would arise if this module imported from core.py.
 
@@ -17,8 +17,10 @@ Usage in core.py:
         return build_regulations(Regulation, Jurisdiction, Sector, datetime)
 
 Adding a new regulation: append a new entry to the dict returned below.
-No other file needs to change.
+No other file needs to change. Entries for Australia, Canada, Japan,
+Singapore and UK listed companies live in national_rules.py.
 """
+from .national_rules import build_national_rules
 
 
 def build_regulations(Regulation, Jurisdiction, Sector, datetime):
@@ -26,9 +28,9 @@ def build_regulations(Regulation, Jurisdiction, Sector, datetime):
     Return the full regulations database as {id: Regulation(...)}.
 
     All four type arguments are injected by the caller (core._build_database)
-    to avoid circular imports — this module has no imports of its own.
+    to avoid circular imports — this package imports nothing from core.
     """
-    return {
+    regulations = {
         # ─── Foundation: global frameworks ────────────────────────────────
         "tnfd-disclosure-2024": Regulation(
             id="tnfd-disclosure-2024",
@@ -126,17 +128,21 @@ def build_regulations(Regulation, Jurisdiction, Sector, datetime):
             standards=["CSRD", "ESRS"],
             description=(
                 "EU sustainability reporting requirements currently applying "
-                "to first-wave companies; later waves were postponed"
+                "to first-wave companies, for financial years starting in 2024 "
+                "to 2026"
             ),
             resource_link="https://finance.ec.europa.eu/financial-markets/company-reporting-and-auditing/company-reporting/corporate-sustainability-reporting_en",
             legal_status="binding_scope_in_transition",
             date_type="none",
             scope_note=(
                 "First-wave companies reported for financial year 2024 in "
-                "2025. Wave-two and wave-three entry was postponed; exact "
-                "scope and filing timing require entity-specific review."
+                "2025. Directive (EU) 2026/470 limits the first wave to "
+                "financial years starting in 2024 to 2026 and lets Member "
+                "States exempt companies outside the new size test for 2025 "
+                "and 2026. From 2027 only the new size test counts: see the "
+                "entry for financial years from 2027."
             ),
-            source_verified_on="2026-07-24",
+            source_verified_on="2026-12-28",
         ),
         "eu-taxonomy-2023": Regulation(
             id="eu-taxonomy-2023",
@@ -271,13 +277,13 @@ def build_regulations(Regulation, Jurisdiction, Sector, datetime):
 
         "csrd-wave2-delayed-2028": Regulation(
             id="csrd-wave2-delayed-2028",
-            name="CSRD Wave 2 — entry postponed by Stop-the-clock Directive",
+            name="CSRD from 2027 — companies over 1,000 employees and €450M turnover",
             jurisdiction=Jurisdiction.EU,
             sector=None,
             effective_date=datetime(2027, 1, 1),
             reporting_deadline=None,
             requirements=[
-                "Confirm whether the undertaking remains within revised CSRD scope",
+                "Confirm whether the undertaking or group is inside the revised CSRD size test",
                 "Prepare a double materiality assessment where in scope",
                 "Prepare an ESRS-compliant sustainability statement",
                 "Third-party limited assurance",
@@ -285,17 +291,26 @@ def build_regulations(Regulation, Jurisdiction, Sector, datetime):
             penalties="Member State enforcement and penalties vary by national transposition",
             standards=["CSRD", "ESRS"],
             description=(
-                "Wave-two and wave-three reporting entry was postponed by two "
-                "years while the EU simplified CSRD scope and standards"
+                "EU sustainability reporting narrowed to the largest companies "
+                "for financial years starting on or after 1 January 2027"
             ),
-            resource_link="https://finance.ec.europa.eu/financial-markets/company-reporting-and-auditing/company-reporting/corporate-sustainability-reporting_en",
-            legal_status="binding_delayed_scope_in_transition",
+            resource_link="https://eur-lex.europa.eu/eli/dir/2026/470/oj/eng/pdf",
+            legal_status="binding",
             date_type="none",
             scope_note=(
-                "Do not use the former FY2025/2026 dates. Confirm current "
-                "entity scope and national transposition before advising."
+                "Directive (EU) 2026/470 of 24 February 2026 limits CSRD to "
+                "undertakings and groups with net turnover above EUR 450 "
+                "million and more than 1,000 employees on average. Separate "
+                "turnover tests apply to non-EU groups. National laws put "
+                "this into effect, so confirm the Member State's own dates."
             ),
-            source_verified_on="2026-07-24",
+            source_verified_on="2026-12-28",
+            applicability_gate={
+                "confirm_scope": (
+                    "net turnover above EUR 450 million and more than 1,000 "
+                    "employees on average, for the undertaking or its group"),
+                "citation": "Directive (EU) 2026/470, Article 2(3) and 2(5)",
+            },
         ),
         "eudr-full-effect-2025": Regulation(
             id="eudr-2025",
@@ -320,9 +335,10 @@ def build_regulations(Regulation, Jurisdiction, Sector, datetime):
             scope_note=(
                 "Applies from 30 December 2026 to large and medium operators "
                 "and EUTR-covered small operators; other micro and small "
-                "operators start 30 June 2027."
+                "operators start 30 June 2027. Products added by the "
+                "September 2026 delegated act start 30 December 2027."
             ),
-            source_verified_on="2026-07-24",
+            source_verified_on="2026-12-28",
         ),
         "cbam-definitive-2026": Regulation(
             id="cbam-definitive-2026",
@@ -467,3 +483,6 @@ def build_regulations(Regulation, Jurisdiction, Sector, datetime):
             source_verified_on="2026-07-24",
         ),
     }
+    regulations.update(
+        build_national_rules(Regulation, Jurisdiction, Sector, datetime))
+    return regulations

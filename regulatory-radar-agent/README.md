@@ -9,6 +9,11 @@ sector from a curated, source-linked dataset: which requirements apply, their
 effective dates and deadlines, and which are urgent. It also assesses a
 company's disclosure posture and watches upcoming key dates.
 
+It covers the EU, UK, US, California, Canada, Australia, Japan, Singapore and
+the global frameworks. Rules that depend on a size, listing or emissions test
+the tool has no input for are listed with that test and never counted as an
+obligation.
+
 It is technology-assisted screening, not legal advice. Confirm applicability
 and deadlines with the cited authority or qualified counsel.
 

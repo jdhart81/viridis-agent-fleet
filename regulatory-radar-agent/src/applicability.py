@@ -28,6 +28,9 @@ Invariants (California SB 253, 17 CCR 96071-96072, Health & Safety Code
   G4 A definite out-of-scope reason wins over missing inputs.
   G5 Only "in_scope" lets the entry count as a binding obligation. Nothing
      here is a legal determination; callers label results screening only.
+  G6 A gate with `confirm_scope` (a plain-words size, listing or emissions
+     test this tool has no input for) is always unconfirmed. The test is
+     returned word for word so the caller can check it; it is never guessed.
 """
 from typing import Any, Dict, List, Optional
 
@@ -60,7 +63,8 @@ def evaluate_gate(
     prior_year_revenue_usd: Optional[float] = None,
     entity_profile: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Return {"status", "reasons", "missing_inputs", "revenue_basis_usd"}."""
+    """Return {"status", "reasons", "missing_inputs", "revenue_basis_usd"},
+    plus "confirm_scope" when the gate has one (G6)."""
     reasons: List[str] = []
     missing: List[str] = []
     basis: Optional[float] = None
@@ -98,18 +102,24 @@ def evaluate_gate(
             reasons.append(f"exempt: {EXEMPTIONS.get(value, value)}")
         # entity_form: every accepted value is a covered business entity form.
 
+    confirm_scope = gate.get("confirm_scope")
     if reasons:
         status = OUT_OF_SCOPE
-    elif missing:
+    elif missing or confirm_scope:
         status = UNCONFIRMED
     else:
         status = IN_SCOPE
-    return {"status": status, "reasons": reasons, "missing_inputs": missing,
-            "revenue_basis_usd": basis}
+    verdict = {"status": status, "reasons": reasons, "missing_inputs": missing,
+               "revenue_basis_usd": basis}
+    if confirm_scope:
+        verdict["confirm_scope"] = confirm_scope
+    return verdict
 
 
 def describe_gate(gate: Dict[str, Any]) -> str:
     """One-line plain description of what makes a gated entry binding."""
+    if gate.get("confirm_scope"):
+        return f"binding only for: {gate['confirm_scope']}"
     parts = []
     if gate.get("entity_conditions"):
         parts.append("a business entity formed under US law, doing business "
