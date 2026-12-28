@@ -270,6 +270,10 @@ CHATGPT_APPS = {
 }
 
 
+# SD-M: the monthly free number the hosted gateway enforces per mount
+# (fleet-service payment_gate FREE_CALLS_PER_MONTH / _BY_AGENT, RU1).
+FREE_CALLS_PER_MONTH = 100
+FREE_CALLS_PER_MONTH_BY_MOUNT = {"regulatory-radar": 20}
 # Servers whose charging differs from the shared text (SD5).
 PRICING_TEXT = {
     "habitat": "Both tools are free, up to a daily limit. There is no paid tool here.",
@@ -346,10 +350,11 @@ def render(entry: dict, record: dict, catalog: dict, captured_at: str) -> str:
                   "```json", json.dumps({"name": example["tool"], "arguments": example["arguments"]},
                                         indent=2, ensure_ascii=False), "```", "",
                   "Response (shortened):", "", "```json", *response, "```", ""]
+    month = FREE_CALLS_PER_MONTH_BY_MOUNT.get(entry["mount"], FREE_CALLS_PER_MONTH)
     lines += ["## Pricing and authentication", "",
               PRICING_TEXT.get(entry["mount"]) or
               "Read-only and verification tools are free. Paid tools include 10 free calls per "
-              "caller per UTC day (up to 100 per month) over MCP; after that a call returns "
+              f"caller per UTC day (up to {month} per month) over MCP; after that a call returns "
               "`payment_required` with the exact price and ways to pay, card first (credit "
               "packs or monthly auto-refill), then a monthly seat, or x402 USDC on Base. "
               "Per-call prices shown above come from the live x402 catalog; a paid tool without "

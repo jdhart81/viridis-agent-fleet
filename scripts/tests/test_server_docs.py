@@ -66,3 +66,20 @@ def test_sd5_connection_payment_and_ownership_on_every_page():
 
 def test_sd6_sd7_pages_and_readme_index_are_current():
     assert sd.build(write=False) == []
+
+
+def test_sd_m_radar_page_states_the_enforced_month():
+    """Radar's gateway cap is 20 a month (fleet-service RU1); its docs page and
+    registry tool text say 20, and every other page keeps the fleet default."""
+    radar = (sd.OUT / "regulatory-radar.md").read_text()
+    assert "(up to 20 per month)" in radar
+    assert "up to 100 per month" not in radar
+    for rel in ("deploy/mcp-publish/regulatory-radar-agent/tools.json",
+                "deploy/mcp-publish-github/regulatory-radar-agent/tools.json"):
+        text = (ROOT / rel).read_text()
+        assert "(20/month)" in text and "(100/month)" not in text, rel
+    others = [e for e in sd.registry_entries() if e["mount"] != "regulatory-radar"]
+    assert others
+    for entry in others:
+        page = (sd.OUT / f"{entry['short']}.md").read_text()
+        assert "(up to 20 per month)" not in page, entry["name"]

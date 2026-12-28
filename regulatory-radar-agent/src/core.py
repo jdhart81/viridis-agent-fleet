@@ -221,17 +221,23 @@ PRICING = {
     "price_usd_per_call": "0.25",
     "currency": "USD",
     "free_calls_per_day": 10,
-    "free_calls_per_month": 100,
+    "free_calls_per_month": 20,
     "paid_tools": ["scan_regulations", "assess_compliance",
                    "monitor_changes", "build_evidence_pack"],
     "free_tools": ["describe_agent"],
     "seat_only_tools": {"watch_changes": "included with a monthly seat"},
+    # X1: the tools with a per-call x402 route on the hosted gateway.
+    # assess_compliance and build_evidence_pack are paid by card credits,
+    # seat or escrow only.
+    "x402_per_call_tools": ["scan_regulations", "monitor_changes",
+                            "watch_changes"],
     "pay_with": [
         "card: Stripe credit pack $10/$25/$100 (pay_by_card link in payment_required)",
         "card: monthly auto-refill ($10 or $25 a month) from the same payment_required answer",
         "card: monthly seat at https://mcp.viridisconservation.com/seats "
         "(Starter Seat $19/month, 200 calls, covers regulatory-radar, ghg-ledger, quantity-takeoff)",
-        "x402: USDC on Base at /x402/regulatory-radar/<tool>",
+        "x402: USDC on Base at /x402/regulatory-radar/<tool>, for "
+        "scan_regulations, monitor_changes and watch_changes",
         "escrow: escrow_checkout + confirm_escrow_funding",
     ],
     "how_to_pay": ("Call a paid tool past the free tier; the payment_required "

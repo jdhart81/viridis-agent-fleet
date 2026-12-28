@@ -22,7 +22,7 @@ def test_vl1a_price_and_free_tier():
     p = core.RegulatoryRadarCore().describe()["pricing"]
     assert p["price_usd_per_call"] == "0.25"
     assert p["free_calls_per_day"] == 10
-    assert p["free_calls_per_month"] == 100
+    assert p["free_calls_per_month"] == 20
 
 
 def test_vl1b_card_first_order():
@@ -54,3 +54,16 @@ def test_vl1d_mcp_describe_agent_includes_pricing():
     out_core = core.RegulatoryRadarCore().describe()
     out_core["pricing"]["pay_with"].clear()
     assert core.PRICING["pay_with"]
+
+
+def test_x1_x402_tools_have_routes_named():
+    """X1: only tools with a hosted x402 route are named for x402; the MCP
+    scan_regulations text states the same monthly number as pricing."""
+    from adapters import mcp_server
+    p = core.RegulatoryRadarCore().describe()["pricing"]
+    assert p["x402_per_call_tools"] == ["scan_regulations", "monitor_changes",
+                                        "watch_changes"]
+    assert "assess_compliance" not in p["x402_per_call_tools"]
+    assert "build_evidence_pack" not in p["x402_per_call_tools"]
+    doc = mcp_server.scan_regulations.__doc__ or ""
+    assert "(%d/month)" % p["free_calls_per_month"] in doc
