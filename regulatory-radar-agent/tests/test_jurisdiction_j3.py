@@ -91,7 +91,7 @@ def test_i4_several_jurisdictions_are_refused_by_name(given, named):
 
 @pytest.mark.parametrize("given", [
     "Ontario", "Georgia", "Georgia, USA", "Paris, France", "Brazil",
-    "Trinidad and Tobago", "US-TX", "the", "",
+    "Trinidad and Tobago", "the", "",
 ])
 def test_i5_uncovered_or_ambiguous_places_are_refused(given):
     got = run(jurisdiction=given)

@@ -67,6 +67,25 @@ JURISDICTION_WITHIN = {
     **{name: "eu" for name in _EU_MEMBERS},
     **{name: "us" for name in _US_STATES},
 }
+# J4: ISO 3166-2 codes for a US state ("US-CO") and ISO 3166-1 alpha-2 codes
+# for an EU member ("FR") read like the place's full name. "us-ca" stays the
+# J1 alias for California. "de" and "mt" are left out on purpose: they are
+# also the postal codes of Delaware and Montana, so they are refused, never
+# guessed. "co" (Colorado or Colombia) is not added for the same reason.
+_US_STATE_CODES = (
+    "al", "ak", "az", "ar", "co", "ct", "de", "fl", "ga", "hi", "id", "il",
+    "in", "ia", "ks", "ky", "la", "me", "md", "ma", "mi", "mn", "ms", "mo",
+    "mt", "ne", "nv", "nh", "nj", "nm", "ny", "nc", "nd", "oh", "ok", "or",
+    "pa", "ri", "sc", "sd", "tn", "tx", "ut", "vt", "va", "wa", "wv", "wi",
+    "wy", "dc",
+)
+_EU_MEMBER_CODES = (
+    "at", "be", "bg", "hr", "cy", "cz", "dk", "ee", "fi", "fr", "gr", "el",
+    "hu", "ie", "it", "lv", "lt", "lu", "nl", "pl", "pt", "ro", "sk", "si",
+    "es", "se",
+)
+JURISDICTION_WITHIN.update({f"us-{code}": "us" for code in _US_STATE_CODES})
+JURISDICTION_WITHIN.update({code: "eu" for code in _EU_MEMBER_CODES})
 _WITHIN_NOTE = {
     "eu": ("read as the EU: EU-level rules apply in this member state; its "
            "national transposition and national-only rules are not in the dataset"),
