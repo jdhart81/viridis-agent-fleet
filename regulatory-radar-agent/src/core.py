@@ -60,6 +60,7 @@ from .live_sources import (
     public_source_catalog,
     save_snapshot_store,
     select_sources,
+    topics_for,
 )
 
 logger = logging.getLogger(__name__)
@@ -593,9 +594,16 @@ class RegulatoryRadarCore:
         answered before any quota, credit or seat call is spent. The answer is
         the engine's own error with first_call_help. Anything the engine can
         attempt returns None here and takes the normal path."""
-        if not isinstance(payload, dict) or payload.get("action") not in {"scan", "monitor_changes"}:
+        if not isinstance(payload, dict):
             return None
-        if _readable_scope(payload):
+        action = payload.get("action")
+        if action in {"scan", "monitor_changes"}:
+            if _readable_scope(payload):
+                return None
+        elif action in {"assess", "watch_changes", "build_evidence_pack"}:
+            if not self._refused_without_work(action, payload):
+                return None
+        else:
             return None
         # NC1 (2026-11-15): an unreadable jurisdiction or sector is refused
         # here too, not only a missing one: the engine cannot attempt it, so
@@ -605,6 +613,31 @@ class RegulatoryRadarCore:
         if isinstance(answer, dict) and answer.get("status") == "error":
             return answer
         return None
+
+    def _refused_without_work(self, action: str, payload: dict) -> bool:
+        """NC4 (2026-12-29): True when the engine refuses this call before it
+        computes or fetches anything: an input it cannot read, a runtime that
+        does not retrieve pages, or a selection that matches no registered
+        page. It never fetches; anything the engine can attempt is False."""
+        try:
+            if action == "assess":
+                validated = validate_compliance_assessment_input(dict(payload))
+                _sector_or_teach(validated.get("sector"))
+                return False
+            if action == "watch_changes":
+                validated = validate_watch_changes_input(dict(payload))
+                if not self.live_fetch_enabled or self.snapshot_store_path is None:
+                    return True
+                source_ids = []
+            else:
+                validated = validate_evidence_pack_input(dict(payload))
+                if not self.live_fetch_enabled:
+                    return True
+                source_ids = validated["source_ids"]
+            return not select_sources(
+                validated["jurisdiction"], validated["topics"], source_ids)
+        except (ValidationError, ValueError):
+            return True
 
     async def process(self, input_data: dict) -> dict:
         """Run one action; add caller guidance beside the result (FC1, J2)."""
@@ -1422,6 +1455,15 @@ class RegulatoryRadarCore:
             logger.error(f"Error in monitor_changes: {e}")
             raise
 
+    @staticmethod
+    def _topic_help(jurisdiction: Jurisdiction) -> Dict[str, any]:
+        """NS3: a topic that matches no page is answered with the ones that do."""
+        return {
+            "available_topics": topics_for(jurisdiction.value),
+            "next_step": ("call again with one of available_topics, or leave "
+                          "topics out to get every page for this jurisdiction"),
+        }
+
     async def build_evidence_pack(
         self,
         jurisdiction: Jurisdiction,
@@ -1474,6 +1516,7 @@ class RegulatoryRadarCore:
                     "no registry-owned official sources match this "
                     "jurisdiction and topic selection"
                 ),
+                **self._topic_help(jurisdiction),
             }
 
         try:
@@ -1838,6 +1881,7 @@ class RegulatoryRadarCore:
                     "no registered official source matches this jurisdiction "
                     "and topic selection; nothing would be watched"
                 ),
+                **self._topic_help(jurisdiction),
             }
         try:
             log = await asyncio.to_thread(

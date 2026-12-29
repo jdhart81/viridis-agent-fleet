@@ -231,7 +231,7 @@ async def test_bad_polls_get_a_teaching_error(radar, bad):
 @pytest.mark.asyncio
 async def test_no_matching_source_is_an_error_not_an_empty_watch(radar):
     core, _pages, _store = radar
-    got = await poll(core, jurisdiction="jp")
+    got = await poll(core, jurisdiction="jp", topics=["no-such-topic"])
     assert got["status"] == "error" and "nothing would be watched" in got["message"]
 
 

@@ -1,0 +1,27 @@
+name: radar-source-probe
+
+# Reads the real official pages behind Regulatory Radar with the product's own
+# fetcher, when the list of pages or the fetcher changes. Reading only: no
+# secrets, no writes. Not a required check: a regulator's site can be down.
+on:
+  pull_request:
+    paths:
+      - "regulatory-radar-agent/src/live_sources.py"
+      - "scripts/radar_source_probe.py"
+      - ".github/workflows/radar-source-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  read-pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Read every registered page twice
+        run: python3 scripts/radar_source_probe.py
