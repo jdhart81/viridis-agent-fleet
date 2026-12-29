@@ -285,7 +285,8 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
         ),
     ),
     # NS1 (2026-12-29): the regulators' own pages for the national rules in
-    # data/national_rules.py. Each page was read before it was added.
+    # data/national_rules.py. Each page was read with this module's own
+    # fetcher before it was added (scripts/radar_source_probe.py).
     OfficialSource(
         source_id="au-asic-who-must-report",
         title="Who must prepare a sustainability report",
@@ -435,29 +436,6 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
         ),
     ),
     OfficialSource(
-        source_id="ca-asc-csa-climate-pause",
-        title="Update on climate-related and diversity-related disclosure projects",
-        authority="Alberta Securities Commission",
-        jurisdiction="ca",
-        topics=(
-            "climate", "disclosure", "reporting", "securities",
-        ),
-        url=(
-            "https://www.asc.ca/en/news-and-publications/news-releases/2025/04/"
-            "23-csa-updates-market-on-approach-to-climate-related-and-"
-            "diversity-related-disclosure-projects"
-        ),
-        published_on="2025-04-23",
-        screening_summary=(
-            "The securities regulators say they paused work on a mandatory "
-            "climate disclosure rule, and that existing duties to disclose "
-            "material climate-related risks still apply."
-        ),
-        review_focus=(
-            "Confirm that the pause still stands and review material climate "
-            "risk disclosure under the existing securities rules."
-        ),
-    ),    OfficialSource(
         source_id="jp-fsa-ssbj-ordinance",
         title="Cabinet Office Ordinance requiring SSBJ sustainability disclosure",
         authority="Financial Services Agency (Japan)",
@@ -478,31 +456,6 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
             "Check the average market capitalisation group, the first fiscal "
             "year it applies to, and any correction or guideline added to the "
             "notice."
-        ),
-    ),
-    OfficialSource(
-        source_id="jp-enecho-gx-policy",
-        title="GX policy: carbon pricing and emissions trading",
-        authority="Agency for Natural Resources and Energy, METI (Japan)",
-        jurisdiction="jp",
-        topics=(
-            "climate", "emissions", "greenhouse-gas", "reporting", "energy",
-            "gx-ets", "emissions-trading", "carbon-price",
-        ),
-        url=(
-            "https://www.enecho.meti.go.jp/en/category/special/article/"
-            "detail_214.html"
-        ),
-        published_on=None,
-        screening_summary=(
-            "The ministry's energy agency explains Japan's GX policy in "
-            "English, including emissions trading from fiscal 2026 for "
-            "companies whose CO2 emissions exceed a set level."
-        ),
-        review_focus=(
-            "This page gives no threshold or filing dates. Take those from "
-            "METI's emissions trading page and set-up manual, which do not "
-            "accept automated reading."
         ),
     ),
     OfficialSource(
@@ -699,6 +652,51 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
         ),
     ),
 )
+
+
+# NS7: official pages this reader cannot read. A site that refuses automated
+# readers is left alone, never read by another route; a pack or watch for the
+# country names the page instead, so its silence is not taken for "no change".
+@dataclass(frozen=True)
+class UnreadPage:
+    jurisdiction: str
+    title: str
+    authority: str
+    url: str
+    reason: str
+
+
+_REFUSES = "the site refuses automated readers"
+UNREAD_OFFICIAL_PAGES: tuple[UnreadPage, ...] = (
+    UnreadPage(
+        jurisdiction="ca",
+        title="Effective dates of the Canadian Sustainability Disclosure Standards",
+        authority="Financial Reporting & Assurance Standards Canada",
+        url="https://www.frascanada.ca/en/sustainability/effective-dates",
+        reason=_REFUSES,
+    ),
+    UnreadPage(
+        jurisdiction="jp",
+        title="Emissions trading system under the GX Promotion Act",
+        authority="Ministry of Economy, Trade and Industry (Japan)",
+        url=("https://www.meti.go.jp/policy/energy_environment/"
+             "global_warming/ets.html"),
+        reason=_REFUSES,
+    ),
+    UnreadPage(
+        jurisdiction="sg",
+        title="Measuring and reporting greenhouse gas emissions",
+        authority="National Environment Agency (Singapore)",
+        url=("https://www.nea.gov.sg/service-and-information/climate-change/"
+             "carbon-tax/measuring-reporting-ghg-emissions"),
+        reason="the page returns no readable text to an automated reader",
+    ),
+)
+
+
+def unread_pages(jurisdiction: str) -> list[dict[str, str]]:
+    return [asdict(page) for page in UNREAD_OFFICIAL_PAGES
+            if jurisdiction in (page.jurisdiction, "global")]
 
 
 _SOURCE_BY_ID = {source.source_id: source for source in OFFICIAL_SOURCES}

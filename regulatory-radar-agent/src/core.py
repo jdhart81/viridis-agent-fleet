@@ -61,6 +61,7 @@ from .live_sources import (
     save_snapshot_store,
     select_sources,
     topics_for,
+    unread_pages,
 )
 
 logger = logging.getLogger(__name__)
@@ -1456,6 +1457,12 @@ class RegulatoryRadarCore:
             raise
 
     @staticmethod
+    def _unread(jurisdiction: Jurisdiction) -> Dict[str, any]:
+        """NS7: official pages for this country that are not covered here."""
+        pages = unread_pages(jurisdiction.value)
+        return {"official_pages_not_read": pages} if pages else {}
+
+    @staticmethod
     def _topic_help(jurisdiction: Jurisdiction) -> Dict[str, any]:
         """NS3: a topic that matches no page is answered with the ones that do."""
         return {
@@ -1635,6 +1642,7 @@ class RegulatoryRadarCore:
                 "failed_count": len(source_errors),
                 "sources": evidence,
                 "source_errors": source_errors,
+                **self._unread(jurisdiction),
                 "persistence": persistence,
             },
             "curated_deadline_calendar": curated,
@@ -1999,6 +2007,7 @@ class RegulatoryRadarCore:
                  "reason": coverage[source_id]["could_not_check_reason"]}
                 for source_id in failed],
             "baseline_only": baseline_only,
+            **self._unread(jurisdiction),
             "coverage_note": coverage_note,
             "next_poll": {
                 "tool": "watch_changes",

@@ -4,8 +4,8 @@ The dataset had rules for these countries but no regulator page behind them,
 so build_evidence_pack and watch_changes refused every call for them, and a
 refused call still used up one of the caller's free calls.
 
-NS1  every rule for au, ca, jp, sg and uk is backed by at least one registered
-     page on the same regulator's site; every page is https on that site
+NS1  every rule for au, ca, jp, sg and uk is either backed by a registered
+     official page or named, with its page, as one Radar cannot read
 NS2  a pack for each of the five succeeds with no topics, and with each of its
      advertised topics
 NS3  a topic that matches no page is refused with the topics that do match,
@@ -15,6 +15,8 @@ NS4  excerpts are bounded in characters too: Japanese has no spaces, so 25
 NS5  a page that names its charset only in its own head is decoded with it
 NS6  results keep the registry order whatever order the pages answer in, one
      failing page never hides another, and one site is read one page at a time
+NS7  an answer for a country names its official pages that Radar cannot read;
+     such a page is never in the registry
 NC4  _paid_preflight answers exactly what the engine answers for a refused
      assess, watch or pack call, without fetching, and stays out of the way of
      every call the engine can attempt
@@ -35,7 +37,8 @@ from src import live_sources  # noqa: E402
 from src.core import Jurisdiction, RegulatoryDatabase, RegulatoryRadarCore  # noqa: E402
 from src.live_sources import (  # noqa: E402
     EXCERPT_CHAR_LIMIT, OFFICIAL_SOURCES, SourceFetchError, _diff_excerpt,
-    collect_source_evidence, fetch_official_source, select_sources, topics_for)
+    collect_source_evidence, fetch_official_source, select_sources, topics_for,
+    unread_pages)
 
 NATIONAL = ("au", "ca", "jp", "sg", "uk")
 
@@ -70,14 +73,54 @@ def without_clock(answer):
 
 
 # NS1 -----------------------------------------------------------------------
-@pytest.mark.parametrize("code", NATIONAL)
-def test_ns1_every_rule_is_backed_by_its_regulators_page(code):
-    pages = {site(s.url) for s in OFFICIAL_SOURCES if s.jurisdiction == code}
-    rules = [r for r in RegulatoryDatabase().regulations.values()
-             if r.jurisdiction is Jurisdiction(code)]
-    assert rules and pages
-    for rule in rules:
-        assert site(rule.resource_link) in pages, rule.id
+BACKING = {
+    "australia-climate-report-group1": "au-asic-who-must-report",
+    "australia-climate-report-group2": "au-asic-who-must-report",
+    "australia-climate-report-group3": "au-asic-who-must-report",
+    "australia-nger": "au-cer-nger-reporting",
+    "canada-ghgrp-2026": "ca-eccc-ghgrp-reporting",
+    "canada-osfi-b15": "ca-osfi-b15",
+    "canada-csa-climate-disclosure": "ca-bcsc-csa-climate-pause",
+    "japan-ssbj-3-trillion": "jp-fsa-ssbj-ordinance",
+    "japan-ssbj-1-trillion": "jp-fsa-ssbj-ordinance",
+    "japan-ghg-reporting": "jp-moe-ghg-reporting",
+    "singapore-sgx-climate": "sg-acra-sustainability-timeline",
+    "singapore-large-nonlisted-climate": "sg-acra-sustainability-timeline",
+    "singapore-carbon-tax": "sg-nccs-carbon-tax",
+    "uk-bng-2023": "uk-defra-biodiversity-net-gain",
+    "uk-sdr-2025": "uk-fca-sdr",
+    "uk-fca-srs-2027": "uk-fca-climate-reporting",
+}
+UNREADABLE = {"canada-cssb-standards", "japan-gx-ets"}
+
+
+def test_ns1_every_national_rule_has_a_page_or_is_named_as_unread():
+    rules = {r.id: r for r in RegulatoryDatabase().regulations.values()
+             if r.jurisdiction.value in NATIONAL}
+    assert set(rules) == set(BACKING) | UNREADABLE
+    registered = {s.source_id: s for s in OFFICIAL_SOURCES}
+    for rule_id, source_id in BACKING.items():
+        assert registered[source_id].jurisdiction == rules[rule_id].jurisdiction.value
+    for rule_id in UNREADABLE:
+        rule = rules[rule_id]
+        assert site(rule.resource_link) in {
+            site(p["url"]) for p in unread_pages(rule.jurisdiction.value)}
+
+
+@pytest.mark.asyncio
+async def test_ns7_unread_pages_are_named_and_never_registered(tmp_path):
+    hosts = {site(s.url) for s in OFFICIAL_SOURCES}
+    assert not hosts & {site(p["url"]) for p in unread_pages("global")}
+    radar = core(tmp_path)
+    for code in ("ca", "jp", "sg"):
+        pack = await radar.process(
+            {"action": "build_evidence_pack", "jurisdiction": code})
+        watch = await radar.process({"action": "watch_changes", "jurisdiction": code})
+        assert pack["live_source_monitoring"]["official_pages_not_read"] == unread_pages(code)
+        assert watch["official_pages_not_read"] == unread_pages(code)
+        assert all(p["reason"] and p["jurisdiction"] == code for p in unread_pages(code))
+    us = await radar.process({"action": "build_evidence_pack", "jurisdiction": "us"})
+    assert "official_pages_not_read" not in us["live_source_monitoring"]
 
 
 def test_ns1_registry_entries_are_well_formed():
@@ -104,7 +147,7 @@ async def test_ns2_a_pack_and_a_watch_answer_for_each_country(tmp_path, code):
     pack = await radar.process(dict(request))
     assert pack["status"] == "success"
     got = [s["source_id"] for s in pack["live_source_monitoring"]["sources"]]
-    assert got == [s.source_id for s in select_sources(code)] and len(got) >= 3
+    assert got == [s.source_id for s in select_sources(code)] and len(got) >= 2
     assert pack["live_source_monitoring"]["status"] == "complete"
     for topic in topics_for(code):
         one = await radar.process({**request, "topics": [topic]})
@@ -138,7 +181,7 @@ async def test_ns4_excerpts_are_bounded_without_spaces(tmp_path):
         text = next(texts)
         return {**page(source, text), "sha256": str(len(text))}
     request = {"action": "build_evidence_pack", "jurisdiction": "jp",
-               "source_ids": ["jp-meti-gx-ets"]}
+               "source_ids": ["jp-moe-ghg-reporting"]}
     radar = core(tmp_path, fetch)
     first = await radar.process(dict(request))
     item = first["live_source_monitoring"]["sources"][0]
@@ -188,7 +231,7 @@ class Response:
     ("utf-8", "text/html", '<meta charset="not-a-codec">'),
 ])
 def test_ns5_the_declared_charset_is_used(monkeypatch, codec, content_type, meta):
-    source = next(s for s in OFFICIAL_SOURCES if s.source_id == "jp-meti-gx-ets")
+    source = next(s for s in OFFICIAL_SOURCES if s.source_id == "jp-moe-ghg-reporting")
     text = "排出量取引制度の届出は九月三十日までに行う。" * 6
     body = f"<html><head>{meta}</head><body><main>{text}</main></body></html>"
     monkeypatch.setattr(live_sources, "urlopen", lambda request, timeout=None:
@@ -210,16 +253,16 @@ def test_ns6_order_isolation_and_one_page_at_a_time_per_site():
         time.sleep(0.02 if source.jurisdiction == "au" else 0.002)
         with lock:
             active[host] -= 1
-        if source.source_id == "sg-nea-carbon-tax-rates":
+        if source.source_id == "sg-nccs-carbon-tax":
             raise SourceFetchError("down")
         return page(source)
 
     evidence, stored, errors = collect_source_evidence(sources, {}, fetcher=fetch)
-    expected = [s.source_id for s in sources if s.source_id != "sg-nea-carbon-tax-rates"]
+    expected = [s.source_id for s in sources if s.source_id != "sg-nccs-carbon-tax"]
     assert [e["source_id"] for e in evidence] == expected
     assert [s["source_id"] for s in stored] == expected
     assert [(e["source_id"], e["error_type"]) for e in errors] == [
-        ("sg-nea-carbon-tax-rates", "SourceFetchError")]
+        ("sg-nccs-carbon-tax", "SourceFetchError")]
     assert overlaps == []
 
 
