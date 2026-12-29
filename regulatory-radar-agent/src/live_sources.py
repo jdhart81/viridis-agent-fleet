@@ -480,56 +480,6 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
         ),
     ),
     OfficialSource(
-        source_id="sg-acra-sustainability-timeline",
-        title="Sustainability reporting and assurance requirements",
-        authority="Accounting and Corporate Regulatory Authority (Singapore)",
-        jurisdiction="sg",
-        topics=(
-            "climate", "disclosure", "reporting", "emissions", "issb",
-            "assurance",
-        ),
-        url=(
-            "https://www.acra.gov.sg/regulations/sustainability-reporting/"
-            "requirements-timeline/"
-        ),
-        published_on=None,
-        screening_summary=(
-            "ACRA's page sets out who must report, when each climate "
-            "disclosure and assurance requirement starts for listed and large "
-            "non-listed companies, and the exemptions."
-        ),
-        review_focus=(
-            "Check the company's listing status and size group, the first "
-            "financial year for each disclosure, and any exemption."
-        ),
-    ),
-    OfficialSource(
-        source_id="sg-nccs-carbon-tax",
-        title="Carbon tax",
-        authority="National Climate Change Secretariat (Singapore)",
-        jurisdiction="sg",
-        topics=(
-            "climate", "emissions", "greenhouse-gas", "reporting", "energy",
-            "carbon-tax", "carbon-price", "carbon-credits",
-        ),
-        url=(
-            "https://www.nccs.gov.sg/singapores-climate-action/mitigation-"
-            "efforts/carbontax/"
-        ),
-        published_on=None,
-        screening_summary=(
-            "The government's page gives the carbon tax rate for each year, "
-            "the emission threshold for taxable facilities, the rules for "
-            "international carbon credits and the transition framework."
-        ),
-        review_focus=(
-            "Check the facility's emissions against the threshold, the rate "
-            "for the emissions year and the credit limit. Report and "
-            "monitoring plan dates are on the National Environment Agency's "
-            "site."
-        ),
-    ),
-    OfficialSource(
         source_id="uk-fca-climate-reporting",
         title="Climate and sustainability reporting requirements",
         authority="Financial Conduct Authority (UK)",
@@ -681,6 +631,24 @@ UNREAD_OFFICIAL_PAGES: tuple[UnreadPage, ...] = (
         authority="Ministry of Economy, Trade and Industry (Japan)",
         url=("https://www.meti.go.jp/policy/energy_environment/"
              "global_warming/ets.html"),
+        reason=_REFUSES,
+    ),
+    # Both answered 403 to the hosted service on 2026-12-29, although a reader
+    # on another network had read them the day before.
+    UnreadPage(
+        jurisdiction="sg",
+        title="Sustainability reporting and assurance requirements",
+        authority="Accounting and Corporate Regulatory Authority (Singapore)",
+        url=("https://www.acra.gov.sg/regulations/sustainability-reporting/"
+             "requirements-timeline/"),
+        reason=_REFUSES,
+    ),
+    UnreadPage(
+        jurisdiction="sg",
+        title="Carbon tax",
+        authority="National Climate Change Secretariat (Singapore)",
+        url=("https://www.nccs.gov.sg/singapores-climate-action/mitigation-"
+             "efforts/carbontax/"),
         reason=_REFUSES,
     ),
     UnreadPage(
