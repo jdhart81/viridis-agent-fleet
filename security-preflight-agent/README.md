@@ -2,6 +2,8 @@
 
 [![Preflight passed · Viridis Security](https://mcp.viridis-security.com/security-preflight/badge/vsr_74982e664cbda5f62255938e.svg)](https://mcp.viridis-security.com/security-preflight/verify/vsr_74982e664cbda5f62255938e)
 
+**Independent index grade:** A, 96/100, in the [BOTERNITY MCP Index](https://boternity.com/mcp-index/server?name=io.github.viridis-security%2Fsecurity-preflight) (checked December 27, 2026). The score is automated and covers reliability, protocol conformance, tool definitions and context cost. It is not a security certification.
+
 > Preflight is a static check of this server's published manifest and tool schemas (closed schemas, declared access control, approval policy, injection indicators). It is not a runtime security certification. The badge links to the signed receipt.
 
 Registry name: `io.github.jdhart81/security-preflight`
