@@ -282,6 +282,8 @@ def assessment_to_dict(a: "ComplianceAssessment") -> Dict:
             "deadline": r.reporting_deadline.date().isoformat() if r.reporting_deadline else None,
             "deadline_status": r.deadline_status(),
             "days_until_deadline": r.days_until_deadline(),
+            "date_type": r.date_type,
+            "scope_note": r.scope_note,
             "source_url": r.resource_link,
             "source_verified_on": r.source_verified_on,
         }
@@ -986,6 +988,10 @@ class RegulatoryRadarCore:
              "compliant" (it is "undetermined"). A known failing condition
              lists it under out_of_scope.
 
+        A7 (2026-12-28): every assessment row that shows a deadline also
+             shows its date_type and scope_note, so a date that assumes a year
+             end is never read as the company's own deadline.
+
         Args:
             company_name: Company identifier
             jurisdiction: Where company operates
@@ -1044,6 +1050,9 @@ class RegulatoryRadarCore:
                         "deadline": (reg.reporting_deadline.date().isoformat()
                                      if reg.reporting_deadline else None),
                         "deadline_status": reg.deadline_status(),
+                        # A7: the date's own conditions travel with it.
+                        "date_type": reg.date_type,
+                        "scope_note": reg.scope_note,
                         "source_url": reg.resource_link,
                     }
                     if verdict["status"] == OUT_OF_SCOPE:

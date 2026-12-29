@@ -191,3 +191,20 @@ def test_short_names_are_distinct():
     """The hosted summary shows the part of a name before the dash."""
     short = [r.name.split(" — ")[0] for r in NATIONAL.values()]
     assert len(short) == len(set(short))
+
+
+@pytest.mark.parametrize("place", [j.value for j in Jurisdiction])
+def test_a7_assessment_dates_carry_their_conditions(place):
+    """A date that assumes a year end says so wherever it is shown."""
+    result = run({"action": "assess", "company_name": "Acme",
+                  "sector": "energy", "jurisdiction": place})["result"]
+    known = RegulatoryRadarCore().db.regulations
+    rows = (result["applicability_unconfirmed"] + result["out_of_scope"]
+            + result["applicable_regulations"])
+    for row in rows:
+        rule = known[row.get("regulation_id") or row["id"]]
+        assert row["date_type"] == rule.date_type
+        assert row["scope_note"] == rule.scope_note
+    if place == "jp":
+        dated = [r for r in rows if r.get("regulation_id") == "japan-ssbj-3-trillion"]
+        assert "31 March 2027 year end" in dated[0]["scope_note"]
