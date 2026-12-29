@@ -81,16 +81,16 @@ def build_national_rules(Regulation, Jurisdiction, Sector, datetime):
             legal_status="binding",
             date_type="first_lodgement_for_30_june_2027_year_end",
             scope_note=(
-                "Applies to entities that must prepare a Chapter 2M financial "
-                "report and meet two of three: consolidated revenue of A$200 "
-                "million or more, gross assets of A$500 million or more, 250 "
-                "or more employees; to all other NGER-registered "
-                "corporations; and to registered schemes, superannuation "
-                "entities and retail CCIVs with assets of A$5 billion or "
-                "more. The date shown is for disclosing entities, schemes and "
+                "The date shown is for disclosing entities, schemes and "
                 "superannuation entities with a 30 June 2027 year end (3 "
                 "months); other entities with that year end have until 31 "
-                "October 2027 (4 months)."
+                "October 2027 (4 months). Applies to entities that must "
+                "prepare a Chapter 2M financial report and meet two of three: "
+                "consolidated revenue of A$200 million or more, gross assets "
+                "of A$500 million or more, 250 or more employees; to all "
+                "other NGER-registered corporations; and to registered "
+                "schemes, superannuation entities and retail CCIVs with "
+                "assets of A$5 billion or more."
             ),
             source_verified_on=CHECKED,
             applicability_gate={
@@ -121,14 +121,15 @@ def build_national_rules(Regulation, Jurisdiction, Sector, datetime):
             legal_status="binding",
             date_type="first_lodgement_for_30_june_2028_year_end",
             scope_note=(
-                "Thresholds were raised in December 2026. Applies to entities "
-                "that must prepare a Chapter 2M financial report and meet two "
-                "of three: consolidated revenue of A$100 million or more (was "
-                "A$50 million), gross assets of A$50 million or more (was A$25 "
-                "million), 100 or more employees. ASIC notes the regulations "
-                "can still be disallowed by Parliament. The date shown is for "
-                "disclosing entities with a 30 June 2028 year end; other "
-                "entities with that year end have until 31 October 2028."
+                "The date shown is for disclosing entities with a 30 June "
+                "2028 year end; other entities with that year end have until "
+                "31 October 2028. Applies to entities that must prepare a "
+                "Chapter 2M financial report and meet two of three: "
+                "consolidated revenue of A$100 million or more (was A$50 "
+                "million), gross assets of A$50 million or more (was A$25 "
+                "million), 100 or more employees. The thresholds were raised "
+                "in December 2026; ASIC notes the regulations can still be "
+                "disallowed by Parliament."
             ),
             source_verified_on=CHECKED,
             applicability_gate={

@@ -191,3 +191,38 @@ def test_short_names_are_distinct():
     """The hosted summary shows the part of a name before the dash."""
     short = [r.name.split(" — ")[0] for r in NATIONAL.values()]
     assert len(short) == len(set(short))
+
+
+@pytest.mark.parametrize("place", [j.value for j in Jurisdiction])
+def test_a7_assessment_dates_carry_their_conditions(place):
+    """A date that assumes a year end says so wherever it is shown."""
+    result = run({"action": "assess", "company_name": "Acme",
+                  "sector": "energy", "jurisdiction": place})["result"]
+    known = {r.id: r for r in RegulatoryRadarCore().db.regulations.values()}
+    rows = (result["applicability_unconfirmed"] + result["out_of_scope"]
+            + result["applicable_regulations"])
+    for row in rows:
+        rule = known[row.get("regulation_id") or row["id"]]
+        assert row["date_type"] == rule.date_type
+        assert row["scope_note"] == rule.scope_note
+    if place == "jp":
+        dated = [r for r in rows if r.get("regulation_id") == "japan-ssbj-3-trillion"]
+        assert "31 March 2027 year end" in dated[0]["scope_note"]
+
+
+@pytest.mark.parametrize("action", ["scan", "assess", "monitor_changes"])
+@pytest.mark.parametrize("place", ["au", "jp"])
+def test_a8_every_answer_states_the_assumed_year_end(place, action):
+    """Pages show the first 400 characters of a note, so it must be in them."""
+    extra = {"scan": {}, "monitor_changes": {"lookback_days": 365},
+             "assess": {"company_name": "Acme", "sector": "energy"}}[action]
+    out = run({"action": action, "jurisdiction": place, **extra})
+    rows = {"scan": lambda: out["regulations"],
+            "monitor_changes": lambda: out["changes"],
+            "assess": lambda: out["result"]["applicability_unconfirmed"]
+            + out["result"]["applicable_regulations"]}[action]()
+    assumed = [r for r in rows if "year_end" in (r.get("date_type") or "")]
+    assert len({r.get("regulation_id") or r["id"] for r in assumed}) == 2
+    for row in assumed:
+        day, month, year = row["date_type"].split("_for_")[1].split("_")[:3]
+        assert f"{day} {month.title()} {year} year end" in row["scope_note"][:400]
