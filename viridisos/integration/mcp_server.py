@@ -5,7 +5,7 @@ pure function (request dict -> response dict) so it is testable without sockets;
 loop for the actual server.
 
 STAGING POSTURE: signer is the dev HmacSigner behind TrustRoot, resolver is the live canon index.
-The mark is therefore NOT yet externally unforgeable — swap TrustRoot's signer to the K3 signer for a
+The key is private to the server, but the mark can be checked only by asking it — swap TrustRoot's signer to the K3 signer for a
 production authority (see PHASE3_SPEC.md §3c / HANDOFF_NOTES.md). Modules resolve LIVE/BLOCKED against
 the real canon: restoration/afforestation/harmonization READY, mutualist BLOCKED until SRPT publishes.
 """

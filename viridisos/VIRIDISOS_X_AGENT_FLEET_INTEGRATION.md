@@ -20,6 +20,8 @@ population of autonomous economic agents that run on it and let the OS act in th
   identity/provenance/notary) resolve to **one** Viridis root of trust and **one** canon/IB backbone. Never
   two roots.
 - **INV-ONE-MARK** — "Certified by ViridisOS" is a single protected mark spanning both certificate types.
+  *Changed 2026-12-29:* an agent attestation signs whatever event it is sent, so it now carries its own mark,
+  "Signed by ViridisOS, contents not checked". Only a conservation certificate is "Certified by ViridisOS".
 - **INV-ONE-TOLL** — one thin settlement take-rate (**1%**, already live on the fleet's third-party
   payouts) applies to value flowing through either half. It matches the ViridisOS protocol take-rate by
   design.
