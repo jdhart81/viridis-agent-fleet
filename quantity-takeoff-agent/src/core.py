@@ -40,6 +40,15 @@ QT16 A dimension named with its unit as a suffix ("length_ft": 20,
      unit_system still cannot be determined, the refusal names the dimensions
      that carry no unit, so one retry can succeed. unit_system spellings are
      read case-insensitively ("Imperial", "Metric").
+QT17 A dimension's unit sent beside it as "<name>_unit" ("length": 20,
+     "length_unit": "ft") is read as {"value": 20, "unit": "ft"} only when
+     <name> is a pack dimension sent as a plain number or text, the full
+     name is not a pack dimension, and the unit names a pack unit. A second
+     unit for the same dimension that disagrees (dimension_units, or a unit
+     inside the value) is refused, never picked. The names read are
+     recorded in geometry.dimension_names_read. Unit spellings written with
+     underscores ("sq_ft", "square_feet", "cubic_yards") are read as the
+     same words with spaces; nothing else about a spelling is loosened.
 """
 
 from __future__ import annotations
@@ -158,6 +167,10 @@ def _canonical_unit(unit: str, group: str) -> Optional[str]:
     for key, spellings in UNIT_ALIASES.get(group, {}).items():
         if key in table and spelled in spellings:
             return key
+    if "_" in spelled:                                              # QT17
+        spaced = " ".join(spelled.replace("_", " ").split())
+        if spaced and spaced != spelled:
+            return _canonical_unit(spaced, group)
     return None
 
 
@@ -357,6 +370,55 @@ def _read_unit_suffixed_names(dimensions: dict,
             read[name] = base
             break
     return out, read
+
+
+def _read_unit_sibling_names(dimensions: dict,
+                             dimension_units: dict) -> tuple[dict, dict, dict]:
+    """QT17: {"length": 20, "length_unit": "ft"} -> length {value 20, unit ft}.
+
+    Returns (dimensions, dimension_units, {sent_name: dimension_name}).
+    Anything that does not fit the rule is left exactly as sent.
+    """
+    out, units, read = dict(dimensions), dict(dimension_units), {}
+    for key in list(dimensions):
+        name = str(key)
+        if not name.endswith("_unit") or name in PACK_DIMENSION_NAMES:
+            continue
+        base = name[:-len("_unit")]
+        unit = dimensions[key]
+        if base not in PACK_DIMENSION_NAMES or base not in dimensions:
+            continue
+        if not isinstance(unit, str) or not unit.strip():
+            continue
+        groups = [g for g in PACK["unit_conversions"]
+                  if _canonical_unit(unit, g) is not None]
+        if not groups:
+            continue
+        value = dimensions[base]
+        if isinstance(value, (list, bool)) or value in (None, ""):
+            continue
+        if isinstance(value, dict):
+            inner = value.get("unit")
+            if inner in (None, ""):
+                continue
+            if _canonical_unit(str(inner), groups[0]) != _canonical_unit(unit, groups[0]):
+                raise ValidationError(
+                    f"dimension '{base}' names unit '{inner}' but '{name}' says "
+                    f"'{unit}'; send one unit", name, unit, "one unit per dimension")
+            out.pop(key)
+            read[name] = base
+            continue
+        mapped = units.get(base)
+        if mapped not in (None, "") and (
+                _canonical_unit(str(mapped), groups[0]) != _canonical_unit(unit, groups[0])):
+            raise ValidationError(
+                f"dimension '{name}' names unit '{unit}' but dimension_units maps "
+                f"'{base}' to '{mapped}'; send one unit",
+                name, unit, "one unit per dimension")
+        out.pop(key)
+        units[base] = unit
+        read[name] = base
+    return out, units, read
 
 
 def _unitless_names(dimensions: dict, dimension_units: dict) -> list:
@@ -917,8 +979,11 @@ class QuantityTakeoffCore:
         unit_system = unit_system or dimensions.get("unit_system")
         dimensions = {key: value for key, value in dimensions.items()
                       if key not in {"unit_system", "units", "values"}}
+        dimensions, dimension_units, sibling_read = _read_unit_sibling_names(
+            dimensions, dimension_units)                               # QT17
         dimensions, names_read = _read_unit_suffixed_names(            # QT16
             dimensions, dimension_units)
+        names_read = {**sibling_read, **names_read}
         basis = None
         systems = set()
         if unit_system in (None, ""):                                  # QT12
