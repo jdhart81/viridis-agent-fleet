@@ -9,6 +9,8 @@
 # with requirements.txt; retain the remaining exact runtime resolution.
 # SDK 2 port 2026-11-16 (0.8.2): mcp 2.3.0; transitive pins taken from the fleet
 # gateway's production lock; direct pins above kept from requirements.txt.
+# Security refresh 2026-12-29: PyJWT 2.13.0 -> 2.15.1 (it was 2.15.0 before the
+# SDK 2 port copied the gateway pins). Nothing here imports it directly.
 annotated-types==0.7.0
 anyio==4.14.2
 attrs==26.1.0
@@ -27,7 +29,7 @@ opentelemetry-api==1.45.2
 pycparser==3.0
 pydantic==2.13.4
 pydantic_core==2.46.4
-PyJWT==2.13.0
+PyJWT==2.15.1
 python-multipart==0.0.32
 referencing==0.37.0
 rpds-py==2026.6.3
