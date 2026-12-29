@@ -1,7 +1,7 @@
 {
   "name": "viridis-climate",
   "displayName": "Viridis Climate Reporting",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Carbon footprint calculator and climate disclosure checker. Turns energy, fuel, travel and waste records into Scope 1, 2 and 3 greenhouse gas (GHG) emissions with a source on every line, shows which climate rules may apply (California SB 253, CSRD, SEC, ISSB), and drafts a cited sustainability report.",
   "author": {
     "name": "Viridis North LLC",
