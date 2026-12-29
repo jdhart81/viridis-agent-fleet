@@ -297,9 +297,9 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
             "issb",
         ),
         url=(
-            "https://www.asic.gov.au/regulatory-resources/sustainability-re"
-            "porting/for-preparers-of-sustainability-reports/who-must-prepa"
-            "re-a-sustainability-report"
+            "https://www.asic.gov.au/regulatory-resources/sustainability-"
+            "reporting/for-preparers-of-sustainability-reports/who-must-"
+            "prepare-a-sustainability-report"
         ),
         published_on=None,
         screening_summary=(
@@ -323,8 +323,8 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
             "nger", "safeguard",
         ),
         url=(
-            "https://cer.gov.au/schemes/national-greenhouse-and-energy-repo"
-            "rting-scheme"
+            "https://cer.gov.au/schemes/national-greenhouse-and-energy-"
+            "reporting-scheme"
         ),
         published_on=None,
         screening_summary=(
@@ -348,8 +348,8 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
             "nger",
         ),
         url=(
-            "https://cer.gov.au/schemes/national-greenhouse-and-energy-repo"
-            "rting-scheme/report-emissions-and-energy"
+            "https://cer.gov.au/schemes/national-greenhouse-and-energy-"
+            "reporting-scheme/report-emissions-and-energy"
         ),
         published_on=None,
         screening_summary=(
@@ -372,9 +372,9 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
             "ghgrp",
         ),
         url=(
-            "https://www.canada.ca/en/environment-climate-change/services/c"
-            "limate-change/greenhouse-gas-emissions/facility-reporting/repo"
-            "rting.html"
+            "https://www.canada.ca/en/environment-climate-change/services/"
+            "climate-change/greenhouse-gas-emissions/facility-reporting/"
+            "reporting.html"
         ),
         published_on=None,
         screening_summary=(
@@ -397,8 +397,8 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
             "climate-risk", "finance", "banking", "insurance",
         ),
         url=(
-            "https://www.osfi-bsif.gc.ca/en/guidance/guidance-library/clima"
-            "te-risk-management"
+            "https://www.osfi-bsif.gc.ca/en/guidance/guidance-library/"
+            "climate-risk-management"
         ),
         published_on="2025-03-07",
         screening_summary=(
@@ -420,8 +420,8 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
             "climate", "disclosure", "reporting", "securities",
         ),
         url=(
-            "https://www.bcsc.bc.ca/about/media-room/news-releases/2025/"
-            "22-csa-updates-market-on-approach-to-climate-related-and-"
+            "https://www.bcsc.bc.ca/about/media-room/news-releases/2025/22-"
+            "csa-updates-market-on-approach-to-climate-related-and-"
             "diversity-related-disclosure-projects"
         ),
         published_on="2025-04-23",
@@ -489,8 +489,8 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
             "assurance",
         ),
         url=(
-            "https://www.acra.gov.sg/regulations/sustainability-reporting/r"
-            "equirements-timeline/"
+            "https://www.acra.gov.sg/regulations/sustainability-reporting/"
+            "requirements-timeline/"
         ),
         published_on=None,
         screening_summary=(
@@ -513,8 +513,8 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
             "carbon-tax", "carbon-price", "carbon-credits",
         ),
         url=(
-            "https://www.nccs.gov.sg/singapores-climate-action/"
-            "mitigation-efforts/carbontax/"
+            "https://www.nccs.gov.sg/singapores-climate-action/mitigation-"
+            "efforts/carbontax/"
         ),
         published_on=None,
         screening_summary=(
@@ -539,8 +539,8 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
             "issb", "tcfd", "listing",
         ),
         url=(
-            "https://www.fca.org.uk/firms/climate-change-sustainable-financ"
-            "e/reporting-requirements"
+            "https://www.fca.org.uk/firms/climate-change-sustainable-"
+            "finance/reporting-requirements"
         ),
         published_on=None,
         screening_summary=(
@@ -590,8 +590,8 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
             "issb",
         ),
         url=(
-            "https://www.gov.uk/guidance/uk-sustainability-reporting-standa"
-            "rds"
+            "https://www.gov.uk/guidance/uk-sustainability-reporting-"
+            "standards"
         ),
         published_on=None,
         screening_summary=(
@@ -614,8 +614,8 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
             "climate",
         ),
         url=(
-            "https://www.gov.uk/government/collections/carbon-border-adjust"
-            "ment-mechanism"
+            "https://www.gov.uk/government/collections/carbon-border-"
+            "adjustment-mechanism"
         ),
         published_on=None,
         screening_summary=(
@@ -637,8 +637,8 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
             "biodiversity", "nature", "habitat", "land-use", "planning",
         ),
         url=(
-            "https://www.gov.uk/guidance/understanding-biodiversity-net-gai"
-            "n"
+            "https://www.gov.uk/guidance/understanding-biodiversity-net-"
+            "gain"
         ),
         published_on=None,
         screening_summary=(
@@ -666,7 +666,7 @@ class UnreadPage:
     reason: str
 
 
-_REFUSES = "the site refuses automated readers"
+_REFUSES = "the site refused our automated reader"
 UNREAD_OFFICIAL_PAGES: tuple[UnreadPage, ...] = (
     UnreadPage(
         jurisdiction="ca",
@@ -689,7 +689,7 @@ UNREAD_OFFICIAL_PAGES: tuple[UnreadPage, ...] = (
         authority="National Environment Agency (Singapore)",
         url=("https://www.nea.gov.sg/service-and-information/climate-change/"
              "carbon-tax/measuring-reporting-ghg-emissions"),
-        reason="the page returns no readable text to an automated reader",
+        reason="the page returned no readable text to our automated reader",
     ),
 )
 
