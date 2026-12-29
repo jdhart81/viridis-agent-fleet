@@ -85,17 +85,26 @@ S10 PERIOD CLOSURE IS DECLARED, NOT INFERRED: a contract settles only after
     its closes_at (an explicit "now" >= closes_at) or when the strike is
     decided under S5 before then; an incomplete, undecided series at
     closure settles UNDECIDED, never a guess.
+S11 A SERIES HAS AN OWNER: registering a new series returns an owner_token,
+    shown only in that response and kept only as a SHA-256. A published slot
+    is replaced only with that token. Until the owner first uses it, anyone
+    may add missing slots (never one still in the future); from then on every
+    ingest needs it. A refused observation changes nothing. The clock is read
+    only to admit an observation, never in the arithmetic (S2).
 """
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import logging
 import math
+import secrets
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_EVEN, getcontext
 from typing import Any, Dict, List, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 getcontext().prec = 28
 log = logging.getLogger("settlement-engine-agent")
@@ -177,6 +186,25 @@ def _str(v: Any, name: str, required: bool = True, maxlen: int = MAX_STR) -> Tup
     if len(v) > maxlen:
         return None, err("too_long", f"{name} is longer than {maxlen} characters", f"shorten {name}")
     return v, None
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def slot_in_future(slot: str, tz_name: Any) -> bool:
+    """S11: True when a dated slot has not started yet. Slots that are not times (t1, tree-7) are never future. A time
+    without an offset is read in the series' declared meta.tz, or else in the earliest zone (UTC+14)."""
+    try:
+        t = datetime.fromisoformat(slot.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if t.tzinfo is None:
+        try:
+            t = t.replace(tzinfo=ZoneInfo(tz_name))
+        except Exception:                                 # no usable zone declared
+            t = t.replace(tzinfo=timezone(timedelta(hours=14)))
+    return t > _utcnow()
 
 
 def _ncdf(z: float) -> float:
@@ -315,7 +343,7 @@ class SettlementEngineAgent:
                 "capabilities": list(FREE_ACTIONS) + list(PAID_ACTIONS),  # gateway directory (GET /) contract C7
                 "invariants": ["S1 facts/model separate", "S2 deterministic", "S3 no trading/keys/network", "S4 observations are evidence",
                                "S5 decided means decided", "S6 never raises", "S7 revisions visible", "S8 settlement recomputable",
-                               "S9 bounded", "S10 closure declared"],
+                               "S9 bounded", "S10 closure declared", "S11 a series has an owner"],
                 "limits": {"max_series": MAX_SERIES, "max_slots": MAX_SLOTS, "max_strikes": MAX_STRIKES, "max_contracts": MAX_CONTRACTS}}
 
     async def health(self) -> Dict[str, Any]:
@@ -383,12 +411,20 @@ class SettlementEngineAgent:
         if sid in self.store.series:
             return {"ok": True, "series_id": sid, "existing": True, "series": self._series_card(self.store.series[sid])}
         self.store.series[sid] = Series(sid, name, unit, agg, n, vmin, vmax, source, ps.isoformat(), pe.isoformat(), strikes, meta)
-        return {"ok": True, "series_id": sid, "existing": False, "series": self._series_card(self.store.series[sid])}
+        token = "own_" + secrets.token_urlsafe(24)               # S11
+        self._owners()[sid] = {"sha256": sha256_hex(token), "locked": False}
+        return {"ok": True, "series_id": sid, "existing": False, "series": self._series_card(self.store.series[sid]),
+                "owner_token": token,
+                "owner_token_note": "Keep this; it is shown once. Pass it as owner_token to ingest: it lets you correct a "
+                                    "slot, and after its first use nobody else can add to this series."}
 
     def _a_ingest(self, p):
         s = self._get_series(p.get("series_id"))
         if isinstance(s, dict):
             return s
+        owner, e = self._ingest_access(s, p.get("owner_token"))   # S11
+        if e:
+            return e
         obs_in = p.get("observations")
         if not isinstance(obs_in, list) or not obs_in or len(obs_in) > 5000:
             return err("bad_observations", "observations must be a non-empty list of at most 5000 items",
@@ -418,9 +454,13 @@ class SettlementEngineAgent:
             rec = {"slot": slot, "value": str(v), "source_url": url, "source_sha256": o["source_sha256"], "observed_at": at.isoformat()}
             rec["obs_sha256"] = sha256_hex(canon(rec))
             prev = s.obs.get(slot)
+            if prev is None and not owner and slot_in_future(slot, s.meta.get("tz")):
+                rejected.append({"i": i, "why": "slot is in the future; only the series owner may publish ahead of time (S11)"}); continue
             if prev is not None:
                 if prev["obs_sha256"] == rec["obs_sha256"]:
                     continue                                  # identical re-post: nothing to do
+                if not owner:
+                    rejected.append({"i": i, "why": "slot already published; replacing it needs the series' owner_token (S11)"}); continue
                 s.revisions.append({"slot": slot, "superseded": prev, "by": rec["obs_sha256"]})   # S7
                 replaced += 1
             else:
@@ -583,6 +623,26 @@ class SettlementEngineAgent:
         return {"ok": True, **verify_settlement_record(rec)}
 
     # ---- internals
+    def _owners(self) -> Dict[str, Dict[str, Any]]:              # S11; absent from snapshots written before it
+        owners = getattr(self, "_series_owners", None)
+        if not isinstance(owners, dict):
+            owners = self._series_owners = {}
+        return owners
+
+    def _ingest_access(self, s: Series, token: Any) -> Tuple[bool, Optional[Dict[str, Any]]]:
+        """(is owner, error). A wrong token is an error, never a fall-through to open access."""
+        rec = self._owners().get(s.series_id)
+        if token is None or token == "":
+            if rec and rec["locked"]:
+                return False, err("owner_token_required", "this series accepts observations only from its owner (S11)",
+                                  "pass the owner_token returned by register_series, or register your own series under another name")
+            return False, None
+        if not rec or not isinstance(token, str) or not hmac.compare_digest(sha256_hex(token), rec["sha256"]):
+            return False, err("bad_owner_token", "owner_token does not match this series (S11)",
+                              "use the owner_token returned when this series was first registered")
+        rec["locked"] = True
+        return True, None
+
     def _get_series(self, sid):
         s = self.store.series.get(sid) if isinstance(sid, str) else None
         return s if s is not None else err("unknown_series", "no series with that id", "register_series first, or list_series")

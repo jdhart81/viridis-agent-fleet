@@ -41,8 +41,9 @@ def test_b1_deterministic_and_distinct_dids():
 # --------------------------------------------------------------------- #
 def test_b2_reimport_updates_never_duplicates():
     a = build()
-    _import(a)
-    r = _import(a, agent_uri="https://agents.example/4242-v2.json")
+    token = _import(a)["data"]["owner_token"]
+    r = _import(a, agent_uri="https://agents.example/4242-v2.json",
+                owner_token=token)                    # B10
     assert r["data"]["idempotent_update"] is True
     assert r["data"]["agent_uri"].endswith("v2.json")
     listing = run(a.process({"action": "list"}))

@@ -41,7 +41,7 @@ revenue_model: |
 engine: |
   Pure Python stdlib + Decimal (src/core.py), no network, no LLM, no keys in
   the serving path. Ingestion adapters in examples/ (ERCOT NP6-905-CD via the
-  ENERGY-1 feed.json; restoration survival CSV). Invariants S1-S10 in the core
+  ENERGY-1 feed.json; restoration survival CSV). Invariants S1-S11 in the core
   docstring; 27 tests, 12/12 arithmetic mutants killed (2026-11-06).
 composes_with:
   - ghg-ledger-agent (grid-intensity series as a Scope 2 settlement input)
