@@ -69,6 +69,9 @@ NG12 A compute profile belongs to whoever registered its id: changing it
 NG13 A refused request is free: the gate asks _paid_preflight first, which
     tries the request on a copy of the state, so a mistake spends no free
     call, credit or payment and changes nothing.
+NG14 A route decision's id cannot be guessed, so only the caller who holds
+    the receipt can record its one outcome. The public efficiency report
+    shows neither the random part nor callers' notes.
 """
 from __future__ import annotations
 
@@ -633,7 +636,9 @@ class NeurogenesisCore(AgentCore):
                                         "task's min_quality/context/local "
                                         "constraints, or relax them")
         self._route_seq += 1
-        decision_id = f"wwr_{self._route_seq:06d}"
+        # NG14: the random part means only the caller who got this receipt can
+        # name it, so nobody else can record its outcome first.
+        decision_id = f"wwr_{self._route_seq:06d}-{secrets.token_hex(8)}"
         record = {"policy_version": "wu-wei-router-v2",
                   "decision_id": decision_id,
                   "task_id": task.id, "task_type": task.task_type,
@@ -741,6 +746,12 @@ class NeurogenesisCore(AgentCore):
             self._route_outcomes = self._route_outcomes[-1000:]
         return self._ok(outcome)
 
+    @staticmethod
+    def _report_row(item: dict) -> dict:                             # NG14
+        row = {k: v for k, v in item.items() if k != "notes"}
+        row["decision_id"] = str(item.get("decision_id") or "").split("-")[0]
+        return row
+
     def _efficiency_report(self, data: dict) -> dict:
         self._ensure_router_state()
         limit = max(1, min(200, int(data.get("limit") or 50)))
@@ -825,8 +836,11 @@ class NeurogenesisCore(AgentCore):
                     else round(sum(actual_energy), 9)),
                 "energy_coverage": f"{len(actual_energy)}/{len(outcomes)}",
             },
-            "decisions": decisions,
-            "outcomes": outcomes,
+            "decisions": [self._report_row(d) for d in decisions],
+            "outcomes": [self._report_row(o) for o in outcomes],
+            "withheld": ("this report is public: the random part of each "
+                         "decision_id and callers' notes are only in the "
+                         "receipts their callers got"),
             "physics": {
                 "landauer_energy_per_bit_joules_at_300K":
                     landauer_energy_per_bit(300.0),

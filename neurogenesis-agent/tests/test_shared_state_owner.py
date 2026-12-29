@@ -96,3 +96,16 @@ def test_older_snapshots_without_the_new_fields_still_work(core):
     assert do(core, "register_compute_profile", profile=profile("old", 1.0))["status"] == "ok"
     assert do(core, "register_compute_profile", profile=profile("old", 3.0))["data"]["requested_id"] == "old"
     assert do(core, "route_task", task=TASK)["status"] == "ok"
+
+
+def test_ng14_a_decision_id_cannot_be_guessed(core):
+    do(core, "register_compute_profile", profile=profile("p", 1.0))
+    ids = [do(core, "route_task", task=TASK)["data"]["decision_id"] for _ in range(2)]
+    assert ids[0].startswith("wwr_000001-") and ids[1].startswith("wwr_000002-")
+    assert len(ids[0].split("-")[1]) == 16 and ids[0].split("-")[1] != ids[1].split("-")[1]
+    out = lambda i: do(core, "record_route_outcome", decision_id=i, success_score=0.9, notes="private words")["status"]
+    assert out("wwr_000001") == "error" and out(ids[0]) == "ok" and out(ids[0]) == "error"
+    shown = do(core, "compute_efficiency_report")
+    assert shown["data"]["decisions"][0]["decision_id"] == "wwr_000001"
+    assert shown["data"]["outcomes"][0]["decision_id"] == "wwr_000001"
+    assert not any(i in str(shown) for i in [*ids, "private words"])
