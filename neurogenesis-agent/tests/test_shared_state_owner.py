@@ -1,5 +1,6 @@
 """NG11-NG12: who may change shared agents and compute profiles."""
 import asyncio
+import copy
 
 import pytest
 
@@ -41,11 +42,43 @@ def test_ng12_a_stranger_cannot_change_a_profile(core):
     token = first["owner_token"]
     again = do(core, "register_compute_profile", profile=profile("mine", 1.0))
     assert again["status"] == "ok" and "owner_token" not in again["data"]
-    for kw in ({}, {"owner_token": "own_wrong"}, {"owner_token": 1}):
-        assert do(core, "register_compute_profile", profile=profile("mine", 9.0), **kw)["status"] == "error"
+    for bad in ("own_wrong", 1):
+        assert do(core, "register_compute_profile", profile=profile("mine", 9.0), owner_token=bad)["status"] == "error"
     assert core._profiles["mine"]["cost_per_1k_input"] == 1.0
     assert do(core, "register_compute_profile", profile=profile("mine", 2.0), owner_token=token)["status"] == "ok"
     assert core._profiles["mine"]["cost_per_1k_input"] == 2.0 and token not in repr(vars(core))
+
+
+def test_ng12_a_taken_name_never_blocks_a_new_caller(core):
+    do(core, "register_compute_profile", profile=profile("gpt", 1.0))
+    mine = do(core, "register_compute_profile", profile=profile("gpt", 5.0))["data"]
+    assert mine["requested_id"] == "gpt" and mine["profile_id"].startswith("gpt~") and mine["owner_token"]
+    assert core._profiles["gpt"]["cost_per_1k_input"] == 1.0
+    assert do(core, "route_task", task=TASK, profile_ids=[mine["profile_id"]])["data"]["profile_id"] == mine["profile_id"]
+    again = do(core, "register_compute_profile", profile=profile("gpt", 5.0))["data"]
+    assert again["profile_id"] == mine["profile_id"] and "owner_token" not in again   # repeats never pile up
+    assert len(core._profiles) == 2
+
+
+def test_ng13_a_refused_request_is_caught_first_and_changes_nothing(core):
+    made = do(core, "create_agent", genome=GENOME)["data"]
+    do(core, "register_compute_profile", profile=profile("p", 1.0))
+    before = copy.deepcopy(vars(core))
+    ask = lambda **kw: asyncio.run(core._paid_preflight(kw))
+    good = [dict(action="submit_evaluation", agent_id=made["agent_id"], evaluation={**EV, "used_edges": [["x", "y"]]}),
+            dict(action="submit_evaluation", agent_id=made["agent_id"], evaluation=EV, owner_token=made["owner_token"]),
+            dict(action="route_task", task=TASK), dict(action="create_agent", genome=GENOME),
+            dict(action="register_compute_profile", profile=profile("q", 1.0)),
+            dict(action="delete_agent", agent_id=made["agent_id"], owner_token=made["owner_token"])]
+    bad = [dict(action="route_task"), dict(action="route_task", task="text"), dict(action="create_agent"),
+           dict(action="submit_evaluation", agent_id="ng_9", evaluation=EV),
+           dict(action="submit_evaluation", agent_id=made["agent_id"], evaluation=EV, owner_token="no"),
+           dict(action="delete_agent", agent_id=made["agent_id"])]
+    assert [ask(**g) for g in good] == [None] * len(good)
+    assert all(ask(**b)["status"] == "error" for b in bad)
+    assert ask(action="list_agents") is None and ask(action=["x"]) is None
+    after = vars(core)
+    assert {k: v for k, v in after.items() if k != "logger"} == {k: v for k, v in before.items() if k != "logger"}
 
 
 def test_ng12_route_can_be_limited_to_named_profiles(core):
@@ -61,5 +94,5 @@ def test_older_snapshots_without_the_new_fields_still_work(core):
     do(core, "register_compute_profile", profile=profile("old", 1.0))
     del core._profile_owners
     assert do(core, "register_compute_profile", profile=profile("old", 1.0))["status"] == "ok"
-    assert do(core, "register_compute_profile", profile=profile("old", 3.0))["status"] == "error"
+    assert do(core, "register_compute_profile", profile=profile("old", 3.0))["data"]["requested_id"] == "old"
     assert do(core, "route_task", task=TASK)["status"] == "ok"

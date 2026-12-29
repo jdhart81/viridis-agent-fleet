@@ -62,8 +62,13 @@ NG11 An agent's owner_token also guards its evolution: optional until its
     always refused.
 NG12 A compute profile belongs to whoever registered its id: changing it
     needs the owner_token from that first registration (kept as a SHA-256).
+    A different profile sent under a taken id, with no token, is registered
+    under its own id and told so, never refused.
     route_task can be limited to named profile_ids, so a stranger's profile
     never wins a route the caller did not open to it.
+NG13 A refused request is free: the gate asks _paid_preflight first, which
+    tries the request on a copy of the state, so a mistake spends no free
+    call, credit or payment and changes nothing.
 """
 from __future__ import annotations
 
@@ -73,7 +78,7 @@ import secrets
 import json
 import logging
 import math
-from copy import deepcopy
+from copy import copy, deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
@@ -208,6 +213,26 @@ class NeurogenesisCore(AgentCore):
         token = "own_" + secrets.token_urlsafe(24)
         tokens[agent_id] = token
         return token
+
+    _STATE = ("_states", "_seq", "_evaluations", "_profiles", "_route_seq",
+              "_outcome_seq", "_route_decisions", "_route_outcomes",
+              "_owner_tokens", "_owner_locked", "_profile_owners")
+
+    async def _paid_preflight(self, payload: Any) -> Optional[dict]:  # NG13
+        """The engine's own refusal of this request, or None."""
+        if (not isinstance(payload, dict)
+                or not isinstance(payload.get("action"), str)
+                or payload.get("action") not in self.KNOWN_ACTIONS - self.READ_ACTIONS):
+            return None
+        trial = type(self)(self.config)
+        for name in self._STATE:
+            if hasattr(self, name):
+                setattr(trial, name, copy(getattr(self, name)))
+        agent_id = str(payload.get("agent_id") or "")
+        if agent_id in trial._states:                # the one document it may edit
+            trial._states[agent_id] = deepcopy(trial._states[agent_id])
+        answer = await type(self).process(trial, dict(payload))
+        return answer if answer.get("status") == "error" else None
 
     def _check_owner(self, agent_id: str, data: dict) -> None:       # NG11
         """An owner_token is optional until its first use here; from then on
@@ -481,32 +506,45 @@ class NeurogenesisCore(AgentCore):
                 "cache_confidence/cache_age_seconds?}",
                 field="profile", constraint="object with non-empty id")
         profile = ComputeProfile(**self._filter_fields(ComputeProfile, doc))
-        if len(self._profiles) >= 200 and profile.id not in self._profiles:
-            return self._err("profile table is full", error_type="capacity",
-                             field="profiles", value=len(self._profiles),
-                             constraint="max 200")
         owners = getattr(self, "_profile_owners", None)              # NG12
         if not isinstance(owners, dict):
             owners = self._profile_owners = {}
-        existing, issued = self._profiles.get(profile.id), {}
+        given, renamed = data.get("owner_token"), {}
+        existing = self._profiles.get(profile.id)
+        if existing is not None and existing != doc:
+            if given is None or given == "":
+                # The name is taken by someone else's different profile: keep
+                # theirs, and register this one under an id made from its
+                # content, so the same request always gets the same id.
+                requested = profile.id
+                own_id = f"{requested}~{self._receipt_sha256(doc)[:8]}"
+                doc = {**doc, "id": own_id}
+                profile = ComputeProfile(
+                    **self._filter_fields(ComputeProfile, doc))
+                existing = self._profiles.get(own_id)
+                renamed = {"requested_id": requested, "id_note": (
+                    f"'{requested}' is already used by a different profile, so "
+                    f"yours is registered as '{own_id}'. To change the first "
+                    "one instead, send the owner_token from its registration")}
+            elif not (isinstance(given, str) and profile.id in owners
+                      and hmac.compare_digest(
+                          hashlib.sha256(given.encode()).hexdigest(),
+                          owners[profile.id])):
+                raise ValidationError(
+                    "owner_token does not match this profile; leave it out to "
+                    "register yours under its own id",
+                    field="owner_token", constraint="the profile's owner (NG12)")
+        if existing is None and len(self._profiles) >= 200:
+            return self._err("profile table is full", error_type="capacity",
+                             field="profiles", value=len(self._profiles),
+                             constraint="max 200")
+        issued = {}
         if existing is None:
             token = "own_" + secrets.token_urlsafe(24)
             owners[profile.id] = hashlib.sha256(token.encode()).hexdigest()
             issued = {"owner_token": token}
-        elif existing != doc:
-            given = data.get("owner_token")
-            if not (isinstance(given, str) and profile.id in owners
-                    and hmac.compare_digest(
-                        hashlib.sha256(given.encode()).hexdigest(),
-                        owners[profile.id])):
-                raise ValidationError(
-                    "a different profile already uses this id; changing it "
-                    "needs the owner_token returned when it was registered. "
-                    "Otherwise register yours under another id",
-                    field="profile.id", value=profile.id,
-                    constraint="the profile's owner (NG12)")
         self._profiles[profile.id] = doc                     # caller-supplied
-        return self._ok({"profile_id": profile.id, **issued,
+        return self._ok({"profile_id": profile.id, **issued, **renamed,
                          "execution_mode": profile.mode,
                          "energy_estimate_status": profile.estimate_energy(
                              1000, 1000)[1],
