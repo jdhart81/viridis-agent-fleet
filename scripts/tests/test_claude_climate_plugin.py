@@ -1,4 +1,4 @@
-"""CP1-CP6: the Claude climate plugin is ready for the plugin directory.
+"""CP1-CP7: the Claude climate plugin is ready for the plugin directory.
 
 CP1 the manifest is complete, its name is well formed and unreserved, and the
     marketplace lists it from the same folder.
@@ -8,7 +8,9 @@ CP3 the README is long enough, names every server and skill, and says what is
 CP4 skills have a name matching the folder, a one-line description, and call
     only tools those servers have.
 CP5 the words buyers search are in the text the directory searches.
-CP6 no price, sale or payment wording, and nothing that runs on the computer.
+CP6 the report skill sends the applicability record compile_disclosure needs,
+    and asks for the audit hash with every result.
+CP7 no price, sale or payment wording, and nothing that runs on the computer.
 """
 import json
 import re
@@ -62,7 +64,7 @@ def test_cp4_skills_call_real_tools():
         front = text.split("---")[1]
         assert f"\nname: {skill.name}\n" in front
         assert len(re.findall(r"^description: .{40,}$", front, re.M)) == 1
-        named = {w for w in re.findall(r"`([a-z]+_[a-z_]+)`", text)} - {"ghg_result"}
+        named = {w for w in re.findall(r"`([a-z]+_[a-z_]+)`", text)} - {"ghg_result", "audit_sha256"}
         assert named and named <= tools, named - tools
         assert "watch_changes" not in text and "build_evidence_pack" not in text
 
@@ -76,7 +78,16 @@ def test_cp5_buyer_words():
         assert phrase in text, phrase
 
 
-def test_cp6_nothing_sold_nothing_run():
+def test_cp6_report_step_matches_the_compiler():
+    text = (PLUGIN / "skills" / "carbon-footprint-report" / "SKILL.md").read_text()
+    core = (ROOT / "disclosure-compiler-agent" / "src" / "core.py").read_text()
+    assert "framework applicability must be supplied explicitly" in core
+    for word in ("applicability", "framework", "applies", "reason", "force",
+                 "audit_sha256", "verify_result"):
+        assert f"`{word}`" in text, word
+
+
+def test_cp7_nothing_sold_nothing_run():
     for path in PLUGIN.rglob("*"):
         if path.is_dir() or path.name == "LICENSE":
             continue
