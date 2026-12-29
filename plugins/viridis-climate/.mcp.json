@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "carbon-footprint": {
+      "type": "http",
+      "url": "https://mcp.viridisconservation.com/directory/ghg-ledger/mcp"
+    },
+    "climate-rules": {
+      "type": "http",
+      "url": "https://mcp.viridisconservation.com/directory/regulatory-radar/mcp"
+    },
+    "climate-report": {
+      "type": "http",
+      "url": "https://mcp.viridisconservation.com/directory/disclosure-compiler/mcp"
+    }
+  }
+}

@@ -13,6 +13,11 @@
       "name": "mcp-listing-check",
       "source": "./plugins/mcp-listing-check",
       "description": "Check your MCP server against the published Claude and ChatGPT listing rules, find why it was rejected, and scan its tools for security warning signs."
+    },
+    {
+      "name": "viridis-climate",
+      "source": "./plugins/viridis-climate",
+      "description": "Carbon footprint calculator and climate disclosure checker: Scope 1, 2 and 3 emissions, which climate rules may apply, and a cited draft report."
     }
   ],
   "metadata": {
