@@ -57,6 +57,13 @@ NG8 WU WEI ROUTER V2 (added 2026-08-09): routing can explicitly reuse,
     their evidence method; unknown energy never becomes a measured claim.
     Decisions and observed outcomes are independently hash-bound receipts,
     so predicted-vs-actual cost, latency, energy, and quality can be audited.
+NG11 An agent's owner_token also guards its evolution: optional until its
+    first use in submit_evaluation, required from then on, and a wrong one is
+    always refused.
+NG12 A compute profile belongs to whoever registered its id: changing it
+    needs the owner_token from that first registration (kept as a SHA-256).
+    route_task can be limited to named profile_ids, so a stranger's profile
+    never wins a route the caller did not open to it.
 """
 from __future__ import annotations
 
@@ -202,6 +209,26 @@ class NeurogenesisCore(AgentCore):
         tokens[agent_id] = token
         return token
 
+    def _check_owner(self, agent_id: str, data: dict) -> None:       # NG11
+        """An owner_token is optional until its first use here; from then on
+        only its holder can evolve this agent. A wrong one is always refused."""
+        expected = (getattr(self, "_owner_tokens", None) or {}).get(agent_id)
+        locked = getattr(self, "_owner_locked", None)
+        if not isinstance(locked, set):
+            locked = self._owner_locked = set()
+        given = data.get("owner_token")
+        if given is None or given == "":
+            if agent_id not in locked:
+                return
+        elif expected and isinstance(given, str) and hmac.compare_digest(
+                given.encode(), expected.encode()):
+            locked.add(agent_id)
+            return
+        raise ValidationError(
+            "this agent accepts changes only with the owner_token returned by "
+            "create_agent or import_state", field="owner_token",
+            constraint="the agent's owner (NG11)")
+
     def _commit(self, agent_id: str, agent: DevelopmentalAgent) -> None:
         self._states[agent_id] = agent.to_dict()
 
@@ -309,6 +336,7 @@ class NeurogenesisCore(AgentCore):
     def _evaluate(self, data: dict) -> dict:
         agent_id = str(data.get("agent_id") or "")
         agent = self._live(agent_id)
+        self._check_owner(agent_id, data)                            # NG11
         ev = data.get("evaluation")
         if not isinstance(ev, dict):
             raise ValidationError(
@@ -457,8 +485,28 @@ class NeurogenesisCore(AgentCore):
             return self._err("profile table is full", error_type="capacity",
                              field="profiles", value=len(self._profiles),
                              constraint="max 200")
+        owners = getattr(self, "_profile_owners", None)              # NG12
+        if not isinstance(owners, dict):
+            owners = self._profile_owners = {}
+        existing, issued = self._profiles.get(profile.id), {}
+        if existing is None:
+            token = "own_" + secrets.token_urlsafe(24)
+            owners[profile.id] = hashlib.sha256(token.encode()).hexdigest()
+            issued = {"owner_token": token}
+        elif existing != doc:
+            given = data.get("owner_token")
+            if not (isinstance(given, str) and profile.id in owners
+                    and hmac.compare_digest(
+                        hashlib.sha256(given.encode()).hexdigest(),
+                        owners[profile.id])):
+                raise ValidationError(
+                    "a different profile already uses this id; changing it "
+                    "needs the owner_token returned when it was registered. "
+                    "Otherwise register yours under another id",
+                    field="profile.id", value=profile.id,
+                    constraint="the profile's owner (NG12)")
         self._profiles[profile.id] = doc                     # caller-supplied
-        return self._ok({"profile_id": profile.id,
+        return self._ok({"profile_id": profile.id, **issued,
                          "execution_mode": profile.mode,
                          "energy_estimate_status": profile.estimate_energy(
                              1000, 1000)[1],
@@ -525,9 +573,19 @@ class NeurogenesisCore(AgentCore):
                 "register_compute_profile first (profiles are yours, "
                 "never invented: NG7)",
                 field="profiles", constraint=">= 1 registered")
+        wanted = data.get("profile_ids")                             # NG12
+        if wanted is not None and (
+                not isinstance(wanted, list) or not wanted
+                or any(p not in self._profiles for p in wanted
+                       if isinstance(p, str))
+                or not all(isinstance(p, str) for p in wanted)):
+            raise ValidationError(
+                "profile_ids must list registered profile ids",
+                field="profile_ids", constraint="non-empty list of known ids")
         optimizer = ComputeOptimizer(
             ComputeProfile(**self._filter_fields(ComputeProfile, p))
-            for p in self._profiles.values())
+            for pid, p in self._profiles.items()
+            if wanted is None or pid in wanted)
         try:
             decision = optimizer.choose_profile(task)        # NG7 hard floor
         except ValueError as exc:

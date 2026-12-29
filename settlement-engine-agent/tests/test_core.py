@@ -95,11 +95,13 @@ class Agent(unittest.TestCase):
 
     def test_revisions_visible(self):                       # S7
         sid = ercot_series(self.a)
+        # the owner's key, as register_series hands it out (S11)
+        self.a._series_owners[sid]["sha256"] = sha256_hex("own_test")
         run(self.a, action="ingest", series_id=sid, observations=[obs("t1", 30)])
         h1 = self.a.store.series[sid].head
         r = run(self.a, action="ingest", series_id=sid, observations=[obs("t1", 30)])        # identical re-post
         self.assertEqual((r["added"], r["replaced"]), (0, 0)); self.assertEqual(self.a.store.series[sid].head, h1)
-        r = run(self.a, action="ingest", series_id=sid, observations=[obs("t1", 31)])        # correction
+        r = run(self.a, action="ingest", series_id=sid, observations=[obs("t1", 31)], owner_token="own_test")   # correction
         self.assertEqual(r["replaced"], 1); self.assertNotEqual(self.a.store.series[sid].head, h1)
         st = run(self.a, action="period_status", series_id=sid)
         self.assertEqual(st["facts"]["revisions"], 1); self.assertEqual(st["facts"]["published_aggregate"], "31.000000")

@@ -63,17 +63,19 @@ async def register_series(name: str, unit: str, aggregate: str, n_expected: int,
                           meta: Optional[Dict[str, Any]] = None) -> str:
     """FREE: declare a progressively published series. aggregate: mean (prices), sum (totals), share (survival/success 0/1 per
     slot), last (closing value). n_expected: number of observation slots in the period. value_min/value_max: the physical
-    bounds of one observation; without them nothing is decided until the period is complete (S5)."""
+    bounds of one observation; without them nothing is decided until the period is complete (S5). A new series returns an
+    owner_token, shown once: keep it to correct slots and to stop others adding to the series (S11)."""
     return await _run({"action": "register_series", "name": name, "unit": unit, "aggregate": aggregate, "n_expected": n_expected,
                        "source": source, "period_start": period_start, "period_end": period_end, "strikes": strikes or [],
                        "value_min": value_min, "value_max": value_max, "meta": meta or {}})
 
 
 @mcp.tool()
-async def ingest(series_id: str, observations: List[Dict[str, Any]]) -> str:
+async def ingest(series_id: str, observations: List[Dict[str, Any]], owner_token: Optional[str] = None) -> str:
     """FREE: append observations [{slot, value, source_url, source_sha256 (64 hex of the source document), observed_at}].
-    A re-posted slot replaces the value and is logged as a revision (S7). Each observation is hashed (S4)."""
-    return await _run({"action": "ingest", "series_id": series_id, "observations": observations})
+    Without owner_token you can add missing slots. Correcting a slot needs the owner_token from register_series and is
+    logged as a revision (S7); after its first use every ingest needs it (S11). Each observation is hashed (S4)."""
+    return await _run({"action": "ingest", "series_id": series_id, "observations": observations, "owner_token": owner_token})
 
 
 @mcp.tool()
@@ -138,7 +140,7 @@ async def verify_settlement(settlement_id: Optional[str] = None, settlement: Opt
 
 @mcp.tool()
 async def describe_agent() -> str:
-    """FREE: actions, invariants S1–S10 and limits."""
+    """FREE: actions, invariants S1–S11 and limits."""
     return await _run({"action": "describe"})
 
 

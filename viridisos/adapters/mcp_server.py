@@ -109,7 +109,7 @@ def viridis_bind_did(agent_id: str, pubkey: str) -> str:
 
 @mcp.tool(annotations=_WRITE)
 def viridis_agent_attestation(event: Dict[str, Any]) -> str:
-    """Issue a mark-stamped agent-attestation envelope under the shared trust root."""
+    """Sign an agent event under the shared trust root. The event's contents are not checked, and the mark says so."""
     return _call("viridis_agent_attestation", {"event": event})
 
 

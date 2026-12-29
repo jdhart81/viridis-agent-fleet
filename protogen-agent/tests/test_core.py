@@ -296,6 +296,7 @@ class TestProtoGenCore:
         )
 
         assert workspace["workspace_id"].startswith("cad-")
+        assert len(workspace["workspace_id"].rsplit("-", 1)[1]) == 16   # cannot be guessed
         assert workspace["owner_agent"] == "smartscale-agent"
         assert workspace["environment"]["mcp_usable"] is True
         assert workspace["units"] == "mm"

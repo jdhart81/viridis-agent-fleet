@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from integration.trust_root import TrustRoot
-from integration.mark import Envelope, MARK, issue_envelope, verify_mark, canonical_bytes
+from integration.mark import Envelope, MARK, issue_envelope, verify_mark, canonical_bytes, signed_bytes
 from integration.toll import compute_toll, _ceil_bps
 
 
@@ -52,7 +52,7 @@ def u1_single_root_both_profiles():
     check("U1 same root_id", c.root_id == a.root_id == root.root_id)
     check("U1 same key_id", c.key_id == a.key_id == root.key_id)
     check("U1 conservation verifies", root.verify(canonical_bytes(c.payload), c.signature))
-    check("U1 agent verifies", root.verify(canonical_bytes(a.payload), a.signature))
+    check("U1 agent verifies", root.verify(signed_bytes(a.profile, a.payload), a.signature))
 
 def u1_bind_did_matches_fleet():
     root = TrustRoot()

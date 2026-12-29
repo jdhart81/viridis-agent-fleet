@@ -6,7 +6,7 @@ import asyncio
 import json
 import sys
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -87,15 +87,19 @@ async def create_agent(genome: Dict[str, Any],
 
 @mcp.tool(annotations=_WRITE)
 async def submit_evaluation(agent_id: str, evaluation: Dict[str, Any],
-                            request_id: Optional[str] = None) -> str:
+                            request_id: Optional[str] = None,
+                            owner_token: Optional[str] = None) -> str:
     """Evolve an agent with one task outcome: {task_id, task_type,
     success_score in [0,1], optional accuracy/user_satisfaction/
     cost_efficiency/safety_score/notes/used_nodes/used_edges}. Success
     strengthens the used edges, failure weakens them; growth and pruning
     follow the genome's rules under its safety axioms (NG1). Returns the
-    new developmental-ledger events."""
+    new developmental-ledger events. Pass the owner_token from create_agent
+    to keep the agent yours: after its first use nobody else can change it."""
     return await _run({"action": "submit_evaluation", "agent_id": agent_id,
                        "evaluation": evaluation,
+                       **({"owner_token": owner_token}
+                          if owner_token is not None else {}),
                        **({"request_id": request_id}
                           if request_id is not None else {})})
 
@@ -158,31 +162,40 @@ async def delete_agent(agent_id: str, owner_token: str,
 
 @mcp.tool(annotations=_WRITE)
 async def register_compute_profile(profile: Dict[str, Any],
-                                   request_id: Optional[str] = None) -> str:
+                                   request_id: Optional[str] = None,
+                                   owner_token: Optional[str] = None) -> str:
     """Register a caller-owned Wu Wei execution profile: reuse/cache,
     deterministic rule, local model, tool/workflow, or cloud model. Profiles
     can declare quality, reliability, capabilities, token costs, latency,
     locality, energy rates or average power, carbon intensity, and cache
-    confidence/age. Routing never invents capacity or energy evidence."""
+    confidence/age. Routing never invents capacity or energy evidence. A new
+    id returns an owner_token; changing that profile later needs it."""
     return await _run({"action": "register_compute_profile",
                        "profile": profile,
+                       **({"owner_token": owner_token}
+                          if owner_token is not None else {}),
                        **({"request_id": request_id}
                           if request_id is not None else {})})
 
 
 @mcp.tool(annotations=_READ)
 async def route_task(task: Dict[str, Any],
-                     request_id: Optional[str] = None) -> str:
+                     request_id: Optional[str] = None,
+                     profile_ids: Optional[List[str]] = None) -> str:
     """Choose the least-burden eligible route for a task. Hard constraints
     include quality, reliability, locality, capabilities, context, cost,
     latency, and energy. Optional baselines quantify predicted savings.
     Explicit allow_defer/value/urgency fields may produce a no-work decision;
     no result is then claimed. Returns a hash-bound decision receipt.
+    Profiles on this server are shared: pass profile_ids to choose only among
+    the ones you name.
     The task's label is id (task_id, as submit_evaluation names it, is read
     the same way). Example arguments: {"task": {"id": "t-1", "task_type":
     "analysis", "expected_input_tokens": 1200, "expected_output_tokens": 400,
     "min_quality": 0.7}}"""
     return await _run({"action": "route_task", "task": task,
+                       **({"profile_ids": profile_ids}
+                          if profile_ids is not None else {}),
                        **({"request_id": request_id}
                           if request_id is not None else {})})
 

@@ -76,15 +76,20 @@ _DESTRUCTIVE = _ToolAnnotations(readOnlyHint=False, destructiveHint=True,
 @mcp.tool(annotations=_WRITE)
 async def import_registration(chain_id: int, token_id: int, agent_uri: str,
                               owner: str,
-                              metadata: Optional[Dict[str, Any]] = None) -> str:
+                              metadata: Optional[Dict[str, Any]] = None,
+                              owner_token: Optional[str] = None) -> str:
     """Import an ERC-8004 Identity Registry record (chain_id + ERC-721
-    token_id + agentURI + owner). Idempotent: re-import updates in place.
+    token_id + agentURI + owner). The first import returns an owner_token,
+    shown once. Re-importing the same values changes nothing; changing them
+    needs that owner_token.
     Returns the canonical record with its deterministic bridge DID
     (did:viridis:erc8004:<chain>:<token>)."""
     payload = {"action": "import_registration", "chain_id": chain_id,
                "token_id": token_id, "agent_uri": agent_uri, "owner": owner}
     if metadata is not None:
         payload["metadata"] = metadata
+    if owner_token is not None:
+        payload["owner_token"] = owner_token
     return await _run(payload)
 
 
@@ -108,7 +113,8 @@ async def import_feedback(chain_id: int, token_id: int,
                           feedback: List[Dict[str, Any]]) -> str:
     """Import ERC-8004 Reputation Registry feedback records for an agent.
     Each item: {value: bool|0..1, at: ISO-8601, source?, weight?, feedback_id?}.
-    Idempotent per feedback_id."""
+    Idempotent per feedback_id. An item weighs at most 1. This feedback is
+    what you supply, not read from the chain, and scores say so."""
     return await _run({"action": "import_feedback", "chain_id": chain_id,
                        "token_id": token_id, "feedback": feedback})
 
@@ -116,8 +122,9 @@ async def import_feedback(chain_id: int, token_id: int,
 @mcp.tool(annotations=_READ)
 async def score_agent(bridge_did: str = "", chain_id: Optional[int] = None,
                       token_id: Optional[int] = None) -> str:
-    """Decay-weighted trust score in [0,1] + tier over the agent's imported
-    ERC-8004 feedback — recent behavior outweighs old; no feedback scores a
+    """Decay-weighted score in [0,1] over the agent's imported feedback. That
+    feedback is caller-supplied and unverified, so tier is UNVERIFIED and
+    indicated_tier is the computed band — recent behavior outweighs old; no feedback scores a
     neutral 0.5 prior (no blind trust, no unfair zero)."""
     payload: Dict[str, Any] = {"action": "score"}
     if bridge_did:
@@ -131,12 +138,14 @@ async def score_agent(bridge_did: str = "", chain_id: Optional[int] = None,
 
 @mcp.tool(annotations=_WRITE)
 async def bind_identity(fleet_did: str, chain_id: int, token_id: int,
-                        proof_note: str = "") -> str:
+                        proof_note: str = "",
+                        owner_token: Optional[str] = None) -> str:
     """Bind a fleet DID to an ERC-8004 identity. Produces an order-independent,
-    content-addressed (unsigned) binding attestation."""
+    content-addressed (unsigned) binding attestation. It is kept on the record
+    only with the record's owner_token; otherwise it is just returned."""
     return await _run({"action": "bind", "fleet_did": fleet_did,
                        "chain_id": chain_id, "token_id": token_id,
-                       "proof_note": proof_note})
+                       "proof_note": proof_note, "owner_token": owner_token})
 
 
 @mcp.tool(annotations=_READ)

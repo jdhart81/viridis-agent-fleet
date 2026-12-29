@@ -15,7 +15,7 @@ outcomes. Capital that pays only on verified outcomes is circular capital; the s
 | tool | price | what |
 |---|---|---|
 | `register_series` | free | declare a series: unit, aggregate (mean/sum/share/last), expected slots, declared value bounds, strikes |
-| `ingest` | free | append observations `{slot, value, source_url, source_sha256, observed_at}`; re-posts are logged revisions |
+| `ingest` | free | append observations `{slot, value, source_url, source_sha256, observed_at}`; a correction needs the `owner_token` from `register_series` and is a logged revision |
 | `period_status` | free | published share and aggregate; per strike: required remainder, decided (facts) and a labelled model p (separate) |
 | `required_remainder` | free | the one number a buyer needs: what the rest of the period must average / sum to / hit |
 | `decided_strikes` | free | every strike across series decided by the published part alone |

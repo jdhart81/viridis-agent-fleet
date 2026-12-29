@@ -38,7 +38,7 @@ MANIFEST = [
     },
     {
         "name": "viridis_agent_attestation",
-        "description": "Issue a mark-stamped agent-attestation envelope under the shared trust root.",
+        "description": "Sign an agent event under the shared trust root. The event's contents are not checked, and the mark says so.",
         "input_schema": {"type": "object", "properties": {"event": {"type": "object"}},
                          "required": ["event"]},
     },
@@ -94,9 +94,16 @@ def call_tool(name: str, args: dict, root: Optional[TrustRoot] = None) -> dict:
         envelope = _envelope_from_dict(args["envelope"])
         validator = (
             conservation_validator
-            if args.get("profile") == "conservation-claim"
+            if envelope.profile == "conservation-claim"     # the envelope's own profile, never the caller's word
             else lambda payload: isinstance(payload, dict)
         )
-        return {"valid": verify_mark(shared_root, envelope, validator)}
+        valid = verify_mark(shared_root, envelope, validator)
+        if args.get("profile") and args["profile"] != envelope.profile:
+            valid = False
+        meaning = ("issued by this server's certifier for the inputs in the claim"
+                   if envelope.profile == "conservation-claim"
+                   else "signed by this server; the event's contents were not checked")
+        return {"valid": valid, "profile": envelope.profile,
+                "meaning": meaning if valid else "not a valid mark from this server"}
     except Exception as exc:
         return {"error": str(exc) or type(exc).__name__}

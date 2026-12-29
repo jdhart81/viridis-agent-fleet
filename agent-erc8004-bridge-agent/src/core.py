@@ -43,11 +43,25 @@ B9  export_validation_response (ORC v0.1 evidence for the ERC-8004
     tag = "orc/0.1", response is 100 ONLY if the bridge itself re-verifies
     the receipt at L1 AND the caller reports a successful replay; otherwise 0.
     Unsigned, no chain writes (B5 holds).
+B10 A record has a holder: the first import returns an owner_token, shown only
+    in that response and kept only as a SHA-256. Changing the record's owner,
+    agentURI or metadata, or storing a binding on it, needs that token. An
+    identical re-import needs none and changes nothing. Records imported
+    before B10 have no token, so they can no longer be changed.
+B11 Scores say what they rest on: feedback comes from callers and is not read
+    from the chain, so a score with feedback has tier "UNVERIFIED" and the
+    computed band is indicated_tier. One item weighs at most 1, and
+    non-finite numbers are refused.
+B12 Bounded and all-or-nothing: a feedback batch with one bad item stores
+    nothing, and records, feedback, bindings and metadata have caps.
 """
 
 import hashlib
+import hmac
 import json
 import logging
+import math
+import secrets
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -61,6 +75,12 @@ KEY_MATERIAL_FIELDS = frozenset({
 
 TIERS = ((0.85, "TRUSTED"), (0.65, "RELIABLE"), (0.40, "NEUTRAL"),
          (0.20, "CAUTION"), (0.0, "UNTRUSTED"))
+
+MAX_FEEDBACK_WEIGHT = 1.0                                          # B11
+MAX_REGISTRATIONS = 100_000                                        # B12
+MAX_FEEDBACK_PER_RECORD = 10_000
+MAX_BINDINGS_PER_RECORD = 200
+MAX_METADATA_BYTES = 16_384
 
 
 @dataclass
@@ -80,9 +100,13 @@ def _iso(dt: Optional[datetime] = None) -> str:
     return (dt or _utcnow()).isoformat()
 
 
-HASH_EXCLUDED = frozenset({"content_hash", "issued_at"})
+HASH_EXCLUDED = frozenset({"content_hash", "issued_at", "stored"})
 # issued_at is excluded from content hashes by design: a binding or
 # attestation's identity is its content, not the second it was minted.
+
+
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def _canonical_hash(payload: dict) -> str:
@@ -280,22 +304,74 @@ class Erc8004BridgeCore(AgentCore):
             raise ValidationError("chain_id and token_id must be >= 0",
                                   field="chain_id,token_id",
                                   value=f"{chain_id},{token_id}", constraint=">=0")
+        metadata = d.get("metadata")
+        if metadata is not None and not isinstance(metadata, dict):
+            raise ValidationError("metadata must be an object", field="metadata",
+                                  value=type(metadata).__name__, constraint="dict")
+        if metadata and len(json.dumps(metadata, default=str)) > MAX_METADATA_BYTES:
+            raise ValidationError("metadata is too large", field="metadata",
+                                  constraint=f"at most {MAX_METADATA_BYTES} bytes")
         key = f"did:viridis:erc8004:{chain_id}:{token_id}"
         now = _iso()
         existing = self._registry.get(key)
         if existing is not None:                                        # B2
+            if (existing.agent_uri == str(d["agent_uri"])
+                    and existing.owner == str(d["owner"])
+                    and (metadata is None or metadata == existing.metadata)):
+                return self._ok({**existing.public(), "idempotent_update": True,
+                                 "changed": False})
+            self._require_holder(existing, d, "changing this record")   # B10
             existing.agent_uri = str(d["agent_uri"])
             existing.owner = str(d["owner"])
             if isinstance(d.get("metadata"), dict):
                 existing.metadata = d["metadata"]
             existing.updated_at = now
-            return self._ok({**existing.public(), "idempotent_update": True})
+            return self._ok({**existing.public(), "idempotent_update": True,
+                             "changed": True})
+        if len(self._registry) >= MAX_REGISTRATIONS:                    # B12
+            raise ValidationError("the registry is full", field="chain_id,token_id",
+                                  constraint=f"at most {MAX_REGISTRATIONS} records")
         reg = Registration(chain_id=chain_id, token_id=token_id,
                            agent_uri=str(d["agent_uri"]), owner=str(d["owner"]),
                            metadata=d.get("metadata") or {},
                            imported_at=now, updated_at=now)
         self._registry[key] = reg                                       # B1/B7
-        return self._ok({**reg.public(), "idempotent_update": False})
+        token = "own_" + secrets.token_urlsafe(24)                      # B10
+        self._holders()[key] = _token_hash(token)
+        return self._ok({**reg.public(), "idempotent_update": False,
+                         "owner_token": token,
+                         "owner_token_note": "Keep this; it is shown once. Changing this "
+                                             "record or storing a binding on it needs it."})
+
+    # -- record holder (B10) -------------------------------------------------
+    def _holders(self) -> Dict[str, str]:
+        holders = getattr(self, "_record_holders", None)   # absent in older snapshots
+        if not isinstance(holders, dict):
+            holders = self._record_holders = {}
+        return holders
+
+    def _is_holder(self, reg: Registration, d: dict) -> bool:
+        """True with the record's token, False with none; a wrong token raises."""
+        given = d.get("owner_token")
+        if given is None or given == "":
+            return False
+        expected = self._holders().get(reg.bridge_did)
+        if (not expected or not isinstance(given, str)
+                or not hmac.compare_digest(_token_hash(given), expected)):
+            raise ValidationError("owner_token does not match this record",
+                                  field="owner_token",
+                                  constraint="the token returned when this record "
+                                             "was first imported (B10)")
+        return True
+
+    def _require_holder(self, reg: Registration, d: dict, what: str) -> None:
+        if self._is_holder(reg, d):
+            return
+        raise ValidationError(
+            f"{what} needs the owner_token returned when it was first imported"
+            + ("" if reg.bridge_did in self._holders() else
+               " (this record predates owner tokens and can no longer be changed)"),
+            field="owner_token", constraint="the record's holder (B10)")
 
     def _resolve(self, d: dict) -> dict:                                # B7
         return self._ok(self._get(d).public())
@@ -308,7 +384,8 @@ class Erc8004BridgeCore(AgentCore):
                                   field="feedback", value=items,
                                   constraint="[{value, at, ...}]")
         seen = {f.feedback_id for f in reg.feedback if f.feedback_id}
-        imported = skipped = 0
+        accepted: List[Feedback] = []                              # B12: all or nothing
+        skipped = 0
         for item in items:
             if not isinstance(item, dict):
                 raise ValidationError("each feedback item must be an object",
@@ -342,19 +419,27 @@ class Erc8004BridgeCore(AgentCore):
                 raise ValidationError("feedback 'at' must be ISO-8601",
                                       field="feedback[].at", value=at_raw,
                                       constraint="ISO-8601")
-            weight = float(item.get("weight", 1.0))
-            if weight <= 0:
-                raise ValidationError("feedback weight must be > 0",
-                                      field="feedback[].weight", value=weight,
-                                      constraint=">0")
-            reg.feedback.append(Feedback(value=value, at=at,
+            try:
+                weight = float(item.get("weight", 1.0))
+            except (TypeError, ValueError):
+                weight = math.nan
+            if not math.isfinite(weight) or weight <= 0:           # B11
+                raise ValidationError("feedback weight must be a finite number > 0",
+                                      field="feedback[].weight",
+                                      value=str(item.get("weight")), constraint=">0")
+            weight = min(weight, MAX_FEEDBACK_WEIGHT)
+            accepted.append(Feedback(value=value, at=at,
                                          source=str(item.get("source", "")),
                                          weight=weight, feedback_id=fid))
             if fid:
                 seen.add(fid)
-            imported += 1
-        reg.updated_at = _iso()
-        return self._ok({"bridge_did": reg.bridge_did, "imported": imported,
+        if len(reg.feedback) + len(accepted) > MAX_FEEDBACK_PER_RECORD:
+            raise ValidationError("too much feedback for one record", field="feedback",
+                                  constraint=f"at most {MAX_FEEDBACK_PER_RECORD} items")
+        reg.feedback.extend(accepted)
+        if accepted:
+            reg.updated_at = _iso()
+        return self._ok({"bridge_did": reg.bridge_did, "imported": len(accepted),
                          "skipped_duplicates": skipped,
                          "feedback_count": len(reg.feedback)})
 
@@ -365,8 +450,10 @@ class Erc8004BridgeCore(AgentCore):
         for fb in reg.feedback:
             age_days = max((now - fb.at).total_seconds() / 86400.0, 0.0)
             decay = 0.5 ** (age_days / hl)
-            s += fb.value * fb.weight * decay
-            f += (1.0 - fb.value) * fb.weight * decay
+            # B11 also covers feedback stored before the cap
+            w = min(fb.weight, MAX_FEEDBACK_WEIGHT) if math.isfinite(fb.weight) else 0.0
+            s += fb.value * w * decay
+            f += (1.0 - fb.value) * w * decay
         return s, f
 
     @staticmethod
@@ -383,11 +470,19 @@ class Erc8004BridgeCore(AgentCore):
         score = (s + prior * 0.5) / (s + f + prior)      # Beta-smoothed, B3
         return min(max(score, 0.0), 1.0)
 
+    def _tier_fields(self, reg: Registration, score: float) -> dict:        # B11
+        if not reg.feedback:
+            return {"tier": self._tier(score), "indicated_tier": self._tier(score),
+                    "evidence": "none: neutral prior, no feedback"}
+        return {"tier": "UNVERIFIED", "indicated_tier": self._tier(score),
+                "evidence": "caller-supplied feedback, not read from or checked "
+                            "against the chain"}
+
     def _score(self, d: dict) -> dict:
         reg = self._get(d)
         score = self._score_value(reg)
         return self._ok({"bridge_did": reg.bridge_did,
-                         "score": round(score, 6), "tier": self._tier(score),
+                         "score": round(score, 6), **self._tier_fields(reg, score),
                          "feedback_count": len(reg.feedback),
                          "half_life_days": self.config.half_life_days,
                          "method": "decay-weighted Beta-smoothed "
@@ -412,9 +507,14 @@ class Erc8004BridgeCore(AgentCore):
                    "issued_at": _iso(),
                    "signed": False}                              # B5
         binding["content_hash"] = _canonical_hash(binding)
+        if not self._is_holder(reg, d):                         # B10
+            return self._ok({**binding, "stored": False})
+        if len(reg.bindings) >= MAX_BINDINGS_PER_RECORD:         # B12
+            raise ValidationError("too many bindings on one record", field="fleet_did",
+                                  constraint=f"at most {MAX_BINDINGS_PER_RECORD}")
         reg.bindings.append(binding)
         reg.updated_at = _iso()
-        return self._ok(binding)
+        return self._ok({**binding, "stored": True})
 
     # -- export / verify (B4, B5) --------------------------------------------
     def _export_attestation(self, d: dict) -> dict:
@@ -427,7 +527,7 @@ class Erc8004BridgeCore(AgentCore):
                         "bridge_did": reg.bridge_did},
             "claim": "viridis-decay-weighted-trust-score",
             "score": round(score, 6),
-            "tier": self._tier(score),
+            **self._tier_fields(reg, score),
             "feedback_count": len(reg.feedback),
             "issuer": self.config.name,
             "issued_at": _iso(),
