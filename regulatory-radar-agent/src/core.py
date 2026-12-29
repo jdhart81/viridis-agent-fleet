@@ -1467,6 +1467,26 @@ class RegulatoryRadarCore:
         pages = unread_pages(jurisdiction.value)
         return {"official_pages_not_read": pages} if pages else {}
 
+    @classmethod
+    def _no_readable_page(cls, jurisdiction: Jurisdiction) -> Optional[Dict[str, any]]:
+        """NS9: a country whose every official page refuses this reader. No
+        topic would help, so the answer names the pages to open by hand."""
+        unread = cls._unread(jurisdiction)
+        if not unread or select_sources(jurisdiction.value):
+            return None
+        return {
+            "status": "error",
+            "error_type": "ValidationError",
+            "field": "jurisdiction",
+            "message": ("the official pages for this jurisdiction cannot be "
+                        "read by our automated reader, so there is no page "
+                        "text to collect or watch"),
+            **unread,
+            "next_step": ("open the pages listed in official_pages_not_read, "
+                          "or use scan_regulations and monitor_changes, which "
+                          "cover this jurisdiction's rules and dates"),
+        }
+
     @staticmethod
     def _topic_help(jurisdiction: Jurisdiction,
                     source_ids: Optional[List[str]] = None) -> Dict[str, any]:
@@ -1531,6 +1551,9 @@ class RegulatoryRadarCore:
                 "message": str(exc),
             }
         if not sources:
+            unreadable = self._no_readable_page(jurisdiction)
+            if unreadable:
+                return unreadable
             return {
                 "status": "error",
                 "error_type": "ValidationError",
@@ -1905,6 +1928,9 @@ class RegulatoryRadarCore:
             return {"status": "error", "error_type": "ValidationError",
                     "field": "topics", "message": str(exc)}
         if not sources:
+            unreadable = self._no_readable_page(jurisdiction)
+            if unreadable:
+                return unreadable
             return {
                 "status": "error",
                 "error_type": "ValidationError",

@@ -6,8 +6,8 @@ refused call still used up one of the caller's free calls.
 
 NS1  every rule for au, ca, jp, sg and uk is either backed by a registered
      official page or named, with its page, as one Radar cannot read
-NS2  a pack for each of the five succeeds with no topics, and with each of its
-     advertised topics
+NS2  a pack for each country with a readable page succeeds with no topics, and
+     with each of its advertised topics
 NS3  a topic that matches no page is refused with the topics that do match,
      and calling again with any of them works
 NS4  excerpts are bounded in characters too: Japanese has no spaces, so 25
@@ -17,6 +17,8 @@ NS6  results keep the registry order whatever order the pages answer in, one
      failing page never hides another, and one site is read one page at a time
 NS7  an answer for a country names its official pages that Radar cannot read;
      such a page is never in the registry
+NS9  a country whose every official page refuses our reader (Singapore) is
+     refused free, with the pages to open by hand and never a topic to retry
 NC4  _paid_preflight answers exactly what the engine answers for a refused
      assess, watch or pack call, without fetching, and stays out of the way of
      every call the engine can attempt
@@ -46,6 +48,7 @@ from src.live_sources import (  # noqa: E402
     unread_pages)
 
 NATIONAL = ("au", "ca", "jp", "sg", "uk")
+READABLE = ("au", "ca", "jp", "uk")
 
 
 def site(url):
@@ -89,14 +92,14 @@ BACKING = {
     "japan-ssbj-3-trillion": "jp-fsa-ssbj-ordinance",
     "japan-ssbj-1-trillion": "jp-fsa-ssbj-ordinance",
     "japan-ghg-reporting": "jp-moe-ghg-reporting",
-    "singapore-sgx-climate": "sg-acra-sustainability-timeline",
-    "singapore-large-nonlisted-climate": "sg-acra-sustainability-timeline",
-    "singapore-carbon-tax": "sg-nccs-carbon-tax",
     "uk-bng-2023": "uk-defra-biodiversity-net-gain",
     "uk-sdr-2025": "uk-fca-sdr",
     "uk-fca-srs-2027": "uk-fca-climate-reporting",
 }
-UNREADABLE = {"canada-cssb-standards", "japan-gx-ets"}
+UNREADABLE = {
+    "canada-cssb-standards", "japan-gx-ets", "singapore-sgx-climate",
+    "singapore-large-nonlisted-climate", "singapore-carbon-tax",
+}
 
 
 def test_ns1_every_national_rule_has_a_page_or_is_named_as_unread():
@@ -117,7 +120,7 @@ async def test_ns7_unread_pages_are_named_and_never_registered(tmp_path):
     hosts = {site(s.url) for s in OFFICIAL_SOURCES}
     assert not hosts & {site(p["url"]) for p in unread_pages("global")}
     radar = core(tmp_path)
-    for code in ("ca", "jp", "sg"):
+    for code in ("ca", "jp"):
         pack = await radar.process(
             {"action": "build_evidence_pack", "jurisdiction": code})
         watch = await radar.process({"action": "watch_changes", "jurisdiction": code})
@@ -145,7 +148,7 @@ def test_ns1_registry_entries_are_well_formed():
 
 # NS2 / NS3 -----------------------------------------------------------------
 @pytest.mark.asyncio
-@pytest.mark.parametrize("code", NATIONAL)
+@pytest.mark.parametrize("code", READABLE)
 async def test_ns2_a_pack_and_a_watch_answer_for_each_country(tmp_path, code):
     radar = core(tmp_path)
     request = {"action": "build_evidence_pack", "jurisdiction": code}
@@ -174,6 +177,28 @@ async def test_ns3_an_unmatched_topic_names_the_ones_that_work(tmp_path, action)
     again = await radar.process({"action": action, "jurisdiction": "au",
                                  "topics": refused["available_topics"][:1]})
     assert again["status"] == "success"
+
+
+# NS9 -----------------------------------------------------------------------
+@pytest.mark.asyncio
+@pytest.mark.parametrize("extra", [{}, {"topics": ["climate"]}])
+@pytest.mark.parametrize("action", ["build_evidence_pack", "watch_changes"])
+async def test_ns9_a_country_with_no_readable_page_names_its_pages(
+        tmp_path, action, extra):
+    answer = await core(tmp_path, no_fetch).process(
+        {"action": action, "jurisdiction": "sg", **extra})
+    assert answer["status"] == "error" and answer["field"] == "jurisdiction"
+    assert answer["official_pages_not_read"] == unread_pages("sg")
+    assert len(answer["official_pages_not_read"]) == 3
+    assert "available_topics" not in answer
+
+
+@pytest.mark.asyncio
+async def test_ns9_a_named_page_still_works_whatever_the_country(tmp_path):
+    pack = await core(tmp_path).process(
+        {"action": "build_evidence_pack", "jurisdiction": "sg",
+         "source_ids": ["au-cer-nger-scheme"]})
+    assert pack["status"] == "success"
 
 
 # NS4 -----------------------------------------------------------------------
@@ -262,16 +287,16 @@ def test_ns6_order_isolation_and_one_page_at_a_time_per_site():
         time.sleep(0.02 if source.jurisdiction == "au" else 0.002)
         with lock:
             active[host] -= 1
-        if source.source_id == "sg-nccs-carbon-tax":
+        if source.source_id == "jp-moe-ghg-reporting":
             raise SourceFetchError("down")
         return page(source)
 
     evidence, stored, errors = collect_source_evidence(sources, {}, fetcher=fetch)
-    expected = [s.source_id for s in sources if s.source_id != "sg-nccs-carbon-tax"]
+    expected = [s.source_id for s in sources if s.source_id != "jp-moe-ghg-reporting"]
     assert [e["source_id"] for e in evidence] == expected
     assert [s["source_id"] for s in stored] == expected
     assert [(e["source_id"], e["error_type"]) for e in errors] == [
-        ("sg-nccs-carbon-tax", "SourceFetchError")]
+        ("jp-moe-ghg-reporting", "SourceFetchError")]
     assert overlaps == []
 
 
@@ -285,8 +310,11 @@ REFUSED = [
     {"action": "build_evidence_pack", "jurisdiction": "jp", "lookback_days": 0},
     {"action": "build_evidence_pack", "jurisdiction": "jp",
      "company_profile": {"employee_count": -1}},
-    {"action": "watch_changes", "jurisdiction": "sg", "topics": ["no-such-topic"]},
-    {"action": "watch_changes", "jurisdiction": "sg", "since": -1},
+    {"action": "watch_changes", "jurisdiction": "uk", "topics": ["no-such-topic"]},
+    {"action": "watch_changes", "jurisdiction": "uk", "since": -1},
+    {"action": "build_evidence_pack", "jurisdiction": "sg"},
+    {"action": "build_evidence_pack", "jurisdiction": "Singapore", "topics": ["climate"]},
+    {"action": "watch_changes", "jurisdiction": "sg"},
     {"action": "assess", "jurisdiction": "uk", "sector": "energy"},
     {"action": "assess", "company_name": "Example", "jurisdiction": "uk",
      "sector": "energy", "disclosures": "TCFD"},
@@ -304,9 +332,9 @@ REFUSED = [
      "sector": "energy", "annual_revenue_usd": -5},
 ]
 ATTEMPTED = [
-    *({"action": "build_evidence_pack", "jurisdiction": code} for code in NATIONAL),
+    *({"action": "build_evidence_pack", "jurisdiction": code} for code in READABLE),
     {"action": "build_evidence_pack", "jurisdiction": "Germany"},
-    {"action": "watch_changes", "jurisdiction": "sg"},
+    {"action": "watch_changes", "jurisdiction": "ca"},
     {"action": "assess", "company_name": "Example", "jurisdiction": "uk",
      "sector": "energy"},
     {"action": "scan", "jurisdiction": "au"},
