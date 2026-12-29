@@ -411,17 +411,17 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
         ),
     ),
     OfficialSource(
-        source_id="ca-csa-climate-disclosure-pause",
+        source_id="ca-bcsc-csa-climate-pause",
         title="Update on climate-related and diversity-related disclosure projects",
-        authority="Canadian Securities Administrators",
+        authority="British Columbia Securities Commission",
         jurisdiction="ca",
         topics=(
             "climate", "disclosure", "reporting", "securities",
         ),
         url=(
-            "https://www.securities-administrators.ca/news/csa-updates-mark"
-            "et-on-approach-to-climate-related-and-diversity-related-disclo"
-            "sure-projects/"
+            "https://www.bcsc.bc.ca/about/media-room/news-releases/2025/"
+            "22-csa-updates-market-on-approach-to-climate-related-and-"
+            "diversity-related-disclosure-projects"
         ),
         published_on="2025-04-23",
         screening_summary=(
@@ -435,26 +435,29 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
         ),
     ),
     OfficialSource(
-        source_id="ca-frascanada-csds-effective-dates",
-        title="Effective dates of the Canadian Sustainability Disclosure Standards",
-        authority="Financial Reporting & Assurance Standards Canada",
+        source_id="ca-asc-csa-climate-pause",
+        title="Update on climate-related and diversity-related disclosure projects",
+        authority="Alberta Securities Commission",
         jurisdiction="ca",
         topics=(
-            "climate", "disclosure", "reporting", "emissions", "issb",
-            "csds",
+            "climate", "disclosure", "reporting", "securities",
         ),
-        url="https://www.frascanada.ca/en/sustainability/effective-dates",
-        published_on=None,
+        url=(
+            "https://www.asc.ca/en/news-and-publications/news-releases/2025/04/"
+            "23-csa-updates-market-on-approach-to-climate-related-and-"
+            "diversity-related-disclosure-projects"
+        ),
+        published_on="2025-04-23",
         screening_summary=(
-            "The standard setter lists the effective dates of CSDS 1 and CSDS "
-            "2. The standards are voluntary unless a regulator requires them."
+            "The securities regulators say they paused work on a mandatory "
+            "climate disclosure rule, and that existing duties to disclose "
+            "material climate-related risks still apply."
         ),
         review_focus=(
-            "Check for a new or amended standard and its date, and whether "
-            "any regulator has made it mandatory for the company."
+            "Confirm that the pause still stands and review material climate "
+            "risk disclosure under the existing securities rules."
         ),
-    ),
-    OfficialSource(
+    ),    OfficialSource(
         source_id="jp-fsa-ssbj-ordinance",
         title="Cabinet Office Ordinance requiring SSBJ sustainability disclosure",
         authority="Financial Services Agency (Japan)",
@@ -478,28 +481,28 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
         ),
     ),
     OfficialSource(
-        source_id="jp-meti-gx-ets",
-        title="Emissions trading system under the GX Promotion Act",
-        authority="Ministry of Economy, Trade and Industry (Japan)",
+        source_id="jp-enecho-gx-policy",
+        title="GX policy: carbon pricing and emissions trading",
+        authority="Agency for Natural Resources and Energy, METI (Japan)",
         jurisdiction="jp",
         topics=(
             "climate", "emissions", "greenhouse-gas", "reporting", "energy",
             "gx-ets", "emissions-trading", "carbon-price",
         ),
         url=(
-            "https://www.meti.go.jp/policy/energy_environment/global_warmin"
-            "g/ets.html"
+            "https://www.enecho.meti.go.jp/en/category/special/article/"
+            "detail_214.html"
         ),
         published_on=None,
         screening_summary=(
-            "METI's page (in Japanese) for the mandatory emissions trading "
-            "system links the scheme overview, filing manuals, forms, "
-            "transition plan publication and verification bodies."
+            "The ministry's energy agency explains Japan's GX policy in "
+            "English, including emissions trading from fiscal 2026 for "
+            "companies whose CO2 emissions exceed a set level."
         ),
         review_focus=(
-            "Check the dates of the manuals and forms, the emissions "
-            "threshold, and the filing and allowance dates for the current "
-            "fiscal year."
+            "This page gives no threshold or filing dates. Take those from "
+            "METI's emissions trading page and set-up manual, which do not "
+            "accept automated reading."
         ),
     ),
     OfficialSource(
@@ -548,51 +551,29 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
         ),
     ),
     OfficialSource(
-        source_id="sg-nea-ghg-measurement-reporting",
-        title="Measuring and reporting greenhouse gas emissions",
-        authority="National Environment Agency (Singapore)",
-        jurisdiction="sg",
-        topics=(
-            "climate", "emissions", "greenhouse-gas", "reporting", "energy",
-            "carbon-tax",
-        ),
-        url=(
-            "https://www.nea.gov.sg/service-and-information/climate-change/"
-            "carbon-tax/measuring-reporting-ghg-emissions"
-        ),
-        published_on=None,
-        screening_summary=(
-            "NEA's page sets out the emission thresholds for reportable and "
-            "taxable facilities under the carbon tax law, and the dates for "
-            "emissions reports and monitoring plans."
-        ),
-        review_focus=(
-            "Check the facility's emissions against both thresholds, the "
-            "report date, and any new version of the measurement guidelines."
-        ),
-    ),
-    OfficialSource(
-        source_id="sg-nea-carbon-tax-rates",
-        title="Carbon tax rates and international carbon credits",
-        authority="National Environment Agency (Singapore)",
+        source_id="sg-nccs-carbon-tax",
+        title="Carbon tax",
+        authority="National Climate Change Secretariat (Singapore)",
         jurisdiction="sg",
         topics=(
             "climate", "emissions", "greenhouse-gas", "reporting", "energy",
             "carbon-tax", "carbon-price", "carbon-credits",
         ),
         url=(
-            "https://www.nea.gov.sg/service-and-information/climate-change/"
-            "carbon-tax/carbon-tax-rates-international-carbon-credits-icc"
+            "https://www.nccs.gov.sg/singapores-climate-action/"
+            "mitigation-efforts/carbontax/"
         ),
         published_on=None,
         screening_summary=(
-            "NEA's page gives the carbon tax rate for each year and the rules "
-            "for using international carbon credits against taxable "
-            "emissions."
+            "The government's page gives the carbon tax rate for each year, "
+            "the emission threshold for taxable facilities, the rules for "
+            "international carbon credits and the transition framework."
         ),
         review_focus=(
-            "Check the rate for the emissions year, the credit limit and any "
-            "change to the eligible credits or allowances."
+            "Check the facility's emissions against the threshold, the rate "
+            "for the emissions year and the credit limit. Report and "
+            "monitoring plan dates are on the National Environment Agency's "
+            "site."
         ),
     ),
     OfficialSource(
