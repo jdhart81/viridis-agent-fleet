@@ -30,6 +30,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 import math
 import json
+import secrets
 
 try:
     from . import validation
@@ -127,7 +128,7 @@ class ProtoGenCore:
         if not design_goal or not isinstance(design_goal, str):
             raise ValueError("design_goal must be a non-empty string")
 
-        workspace_id = f"cad-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}-{len(self.cad_workspaces) + 1}"
+        workspace_id = f"cad-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}-{secrets.token_hex(8)}"  # unguessable: the id is the only key to it
         workspace = {
             "workspace_id": workspace_id,
             "project_name": project_name,
@@ -175,7 +176,7 @@ class ProtoGenCore:
         features = features or []
         output_formats = output_formats or ["openscad", "manufacturing_brief"]
 
-        design_id = f"design-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}-{len(self.cad_designs) + 1}"
+        design_id = f"design-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}-{secrets.token_hex(8)}"
         cad_script = self._build_openscad_script(part_name, clean_dims, features)
         manufacturing_notes = self._cad_manufacturing_notes(clean_dims, material, features)
 
