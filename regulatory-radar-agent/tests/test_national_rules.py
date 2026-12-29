@@ -198,7 +198,7 @@ def test_a7_assessment_dates_carry_their_conditions(place):
     """A date that assumes a year end says so wherever it is shown."""
     result = run({"action": "assess", "company_name": "Acme",
                   "sector": "energy", "jurisdiction": place})["result"]
-    known = RegulatoryRadarCore().db.regulations
+    known = {r.id: r for r in RegulatoryRadarCore().db.regulations.values()}
     rows = (result["applicability_unconfirmed"] + result["out_of_scope"]
             + result["applicable_regulations"])
     for row in rows:
