@@ -254,11 +254,12 @@ def obligation_class(reg) -> str:
     """A1: classify a regulation's enforceability from its legal_status.
 
     binding         -> enforceable obligation (counted, may produce gaps)
-    not_enforceable -> stayed / enjoined (context only)
+    not_enforceable -> stayed, enjoined, paused or only announced (context only)
     voluntary       -> voluntary or intergovernmental framework (context only)
     """
     status = (getattr(reg, "legal_status", None) or "binding").lower()
-    if "enjoined" in status or "stayed" in status:
+    if any(word in status
+           for word in ("enjoined", "stayed", "paused", "announced")):
         return "not_enforceable"
     if status.startswith("binding"):
         return "binding"
@@ -529,6 +530,12 @@ _DRAFT_FOR_RULE = (
 )
 _EMISSIONS_TERMS = re.compile(
     r"greenhouse|\bghg\b|scope\s*[123]|\bemissions?\b", re.IGNORECASE)
+
+
+_LEDGER_FACTOR_JURISDICTIONS = frozenset({
+    Jurisdiction.US, Jurisdiction.CALIFORNIA, Jurisdiction.UK,
+    Jurisdiction.GLOBAL,
+})
 
 
 def _asks_for_emissions(reg) -> bool:
@@ -912,6 +919,14 @@ class RegulatoryRadarCore:
             if asking:
                 step = deepcopy(NEXT_CALL_INVENTORY)
                 step["because"] = sorted(asking)
+                # RH3: the ledger bundles US and UK factors only. Elsewhere
+                # the handoff says so, instead of ending in unpriced lines.
+                if jurisdiction not in _LEDGER_FACTOR_JURISDICTIONS:
+                    step["coverage_note"] = (
+                        "ghg-ledger bundles US and UK emission factors. "
+                        "Activity in other places comes back as "
+                        "indeterminate unless list_factor_packs shows a "
+                        "factor for it.")
                 # RH2: name the draft that fits a rule this scan returned, so
                 # the chain ends in the right framework without reading docs.
                 for rule_id, framework in _DRAFT_FOR_RULE:
@@ -1039,8 +1054,12 @@ class RegulatoryRadarCore:
                     if verdict["status"] == UNCONFIRMED:
                         row["missing_inputs"] = verdict["missing_inputs"]
                         row["action"] = (
-                            f"Confirm applicability: {describe_gate(gate)}; supply "
-                            + ", ".join(verdict["missing_inputs"]))
+                            f"Confirm applicability: {describe_gate(gate)}")
+                        if verdict["missing_inputs"]:
+                            row["action"] += "; supply " + ", ".join(
+                                verdict["missing_inputs"])
+                        if verdict.get("confirm_scope"):
+                            row["confirm_scope"] = verdict["confirm_scope"]
                         unconfirmed.append(row)
                         continue
                 binding_count += 1
@@ -1116,10 +1135,16 @@ class RegulatoryRadarCore:
                 needed: List[str] = []
                 for row in unconfirmed:
                     needed.extend(m for m in row["missing_inputs"] if m not in needed)
+                steps = []
+                if needed:
+                    steps.append(f"supply {', '.join(needed)} to confirm applicability")
+                if any(row.get("confirm_scope") for row in unconfirmed):
+                    steps.append("check the size, listing or emissions test in "
+                                 "applicability_unconfirmed")
                 summary += (
                     f" {len(unconfirmed)} applicability-gated binding obligation"
-                    f"{'' if len(unconfirmed) == 1 else 's'} not counted: supply "
-                    f"{', '.join(needed)} to confirm applicability. Overall level is "
+                    f"{'' if len(unconfirmed) == 1 else 's'} not counted: "
+                    f"{'; '.join(steps)}. Overall level is "
                     f"{overall_level.value} until then.")
             if out_of_scope:
                 summary += (
@@ -1127,7 +1152,7 @@ class RegulatoryRadarCore:
                     "out of scope for the supplied inputs.")
             if not_binding:
                 summary += (
-                    f" {len(not_binding)} voluntary, stayed or enjoined items listed "
+                    f" {len(not_binding)} voluntary, paused, stayed or enjoined items listed "
                     "for context, not counted."
                 )
 
