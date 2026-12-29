@@ -773,14 +773,20 @@ def _validate_final_url(source: OfficialSource, final_url: str) -> None:
 _META_CHARSET = re.compile(rb"<meta[^>]+charset\s*=\s*[\"']?\s*([a-z0-9_\-]+)", re.I)
 
 
+# Pages labelled Shift_JIS use Windows' superset of it, as browsers assume.
+_READ_AS = {"shift_jis": "cp932", "shift-jis": "cp932", "sjis": "cp932",
+            "x-sjis": "cp932"}
+
+
 def _charset(declared: str | None, raw: bytes) -> str:
     """NS5: the header's charset, else the one the page declares in its own
     head (Japanese ministries may omit it from the header), else UTF-8."""
     if declared:
-        return declared
+        return _READ_AS.get(declared.lower(), declared)
     found = _META_CHARSET.search(raw[:4096])
     if found:
         name = found.group(1).decode("ascii")
+        name = _READ_AS.get(name.lower(), name)
         try:
             codecs.lookup(name)
             return name
@@ -953,38 +959,66 @@ def _content_excerpt(text: str, word_limit: int = 25) -> str:
     return " ".join(text.split()[:word_limit])[:EXCERPT_CHAR_LIMIT]
 
 
+def _from_difference(line: str, other: str, lead: int = 30) -> str:
+    """The line from shortly before its first difference with its counterpart."""
+    same = len(os.path.commonprefix([line, other]))
+    start = max(0, same - lead)
+    if not start:
+        return line
+    space = line.find(" ", start, same)
+    return "\u2026" + (line[space + 1:] if space >= 0 else line[start:])
+
+
 def _diff_excerpt(previous: str, current: str, word_limit: int = 25) -> list[str]:
-    diff = unified_diff(
-        previous.splitlines(),
-        current.splitlines(),
-        fromfile="previous",
-        tofile="current",
-        lineterm="",
-        n=2,
-    )
-    lines = []
-    remaining = word_limit
-    characters = EXCERPT_CHAR_LIMIT
-    for line in diff:
-        if line.startswith(("---", "+++", "@@")):
-            lines.append(line)
-            continue
-        words = line[1:].split() if line[:1] in {"+", "-", " "} else line.split()
-        if not words:
-            lines.append(line)
-            continue
-        selected = words[:remaining]
-        prefix = line[:1] if line[:1] in {"+", "-", " "} else ""
-        kept = " ".join(selected)[:characters]
-        lines.append(prefix + kept)
-        remaining -= len(selected)
-        characters -= len(kept)
-        if remaining <= 0:
-            lines.append("... exact diff excerpt limited to 25 source words ...")
-            break
-        if characters <= 0:
-            lines.append("... exact diff excerpt limited to "
-                         f"{EXCERPT_CHAR_LIMIT} characters ...")
+    """NS8: the whole budget goes to text that changed. Unchanged lines are
+    never quoted, a long line starts near its first difference, and removed
+    text takes at most half of what is left, so the new text is always seen."""
+    diff = list(unified_diff(
+        previous.splitlines(), current.splitlines(),
+        fromfile="previous", tofile="current", lineterm="", n=0))
+    lines = diff[:2]                       # the two file headers, by position
+    hunks: list[tuple[str, list[str], list[str]]] = []
+    for line in diff[2:]:                  # n=0: every other line is @@, - or +
+        if line[:1] == "-":
+            hunks[-1][1].append(line[1:])
+        elif line[:1] == "+":
+            hunks[-1][2].append(line[1:])
+        else:
+            hunks.append((line, [], []))
+    words, characters = word_limit, EXCERPT_CHAR_LIMIT
+
+    def quote(sign: str, texts: list[str], word_cap: int, char_cap: int) -> bool:
+        """Quote within the caps; False when something was left out."""
+        nonlocal words, characters
+        for text in texts:
+            given = text.split()
+            kept = " ".join(given[:word_cap])[:char_cap]
+            if kept:
+                lines.append(sign + kept)
+            used = min(len(given), word_cap)
+            word_cap, words = word_cap - used, words - used
+            char_cap, characters = char_cap - len(kept), characters - len(kept)
+            if len(kept) < len(" ".join(given)):
+                return False
+        return True
+
+    for header, removed, added in hunks:
+        if words <= 0 or characters <= 0:
+            whole = False
+        else:
+            pairs = min(len(removed), len(added))
+            old = [_from_difference(text, added[i]) if i < pairs else text
+                   for i, text in enumerate(removed)]
+            new = [_from_difference(text, removed[i]) if i < pairs else text
+                   for i, text in enumerate(added)]
+            lines.append(header)
+            share = 2 if new else 1
+            whole = quote("-", old, words // share, characters // share)
+            whole = quote("+", new, words, characters) and whole
+        if not whole:
+            lines.append(
+                f"... exact diff excerpt limited to {word_limit} source words "
+                f"and {EXCERPT_CHAR_LIMIT} characters ...")
             break
     return lines
 

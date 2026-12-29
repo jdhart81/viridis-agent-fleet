@@ -175,20 +175,19 @@ async def test_wg4_page_added_after_the_last_sweep_is_not_called_checked(
     await poll(core, jurisdiction="us")            # sweep without the new page
     monkeypatch.setattr(live_sources, "OFFICIAL_SOURCES", registered)
     monkeypatch.setattr(core_module, "OFFICIAL_SOURCES", registered)
-    got = await poll(core, jurisdiction="us")      # sweep still fresh: no fetch
-    by_id = {s["source_id"]: s for s in got["sources_watched"]}
-    assert by_id[newcomer]["check_status"] == "could_not_check"
-    assert by_id[newcomer]["retrieved_in_last_sweep"] is False
-    assert "added to the watch after the last sweep" in \
-        by_id[newcomer]["could_not_check_reason"]
-    assert got["watch_status"] == "partial"
-    # once a sweep retrieves it, it is a first retrieval, then checked
-    age_last_sweep(store, 30)
+    # the public status reads stored state only and never calls it checked
+    listed = {s["source_id"]: s for s in core.watch_status()["sources"]}
+    assert listed[newcomer]["check_status"] == "could_not_check"
+    # WG5: a paid poll for a page no sweep has read makes one, though the last
+    # sweep is still fresh; the page is then a first retrieval
     later = await poll(core, jurisdiction="us")
+    assert later["swept_for_this_call"] is True
     entry = {s["source_id"]: s for s in later["sources_watched"]}[newcomer]
     assert entry["check_status"] == "baseline_only"
     assert later["baseline_only"] == [newcomer]
     assert later["watch_status"] == "complete"
+    # and only once
+    assert (await poll(core, jurisdiction="us"))["swept_for_this_call"] is False
     age_last_sweep(store, 30)
     last = await poll(core, jurisdiction="us")
     assert {s["source_id"]: s for s in last["sources_watched"]}[newcomer][
