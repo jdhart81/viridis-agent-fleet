@@ -7,6 +7,8 @@ from becoming an SSRF proxy. Snapshot persistence is optional and journaled.
 
 from __future__ import annotations
 
+import codecs
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from difflib import unified_diff
@@ -282,7 +284,419 @@ OFFICIAL_SOURCES: tuple[OfficialSource, ...] = (
             "notifier or reporting duty for owners and operators."
         ),
     ),
+    # NS1 (2026-12-29): the regulators' own pages for the national rules in
+    # data/national_rules.py. Each page was read with this module's own
+    # fetcher before it was added (scripts/radar_source_probe.py).
+    OfficialSource(
+        source_id="au-asic-who-must-report",
+        title="Who must prepare a sustainability report",
+        authority="Australian Securities and Investments Commission",
+        jurisdiction="au",
+        topics=(
+            "climate", "disclosure", "reporting", "emissions", "aasb-s2",
+            "issb",
+        ),
+        url=(
+            "https://www.asic.gov.au/regulatory-resources/sustainability-"
+            "reporting/for-preparers-of-sustainability-reports/who-must-"
+            "prepare-a-sustainability-report"
+        ),
+        published_on=None,
+        screening_summary=(
+            "ASIC's page sets out which entities must prepare a "
+            "sustainability report under Chapter 2M of the Corporations Act, "
+            "the three thresholds in section 292A and the three phased "
+            "reporting groups."
+        ),
+        review_focus=(
+            "Check the thresholds, the group and the first financial year it "
+            "applies to, and any entity listed as not required to report."
+        ),
+    ),
+    OfficialSource(
+        source_id="au-cer-nger-scheme",
+        title="National Greenhouse and Energy Reporting Scheme",
+        authority="Clean Energy Regulator (Australia)",
+        jurisdiction="au",
+        topics=(
+            "climate", "emissions", "greenhouse-gas", "reporting", "energy",
+            "nger", "safeguard",
+        ),
+        url=(
+            "https://cer.gov.au/schemes/national-greenhouse-and-energy-"
+            "reporting-scheme"
+        ),
+        published_on=None,
+        screening_summary=(
+            "The regulator's main page for the NGER scheme carries its "
+            "announcements, legislation amendments for each reporting year "
+            "and links to the Safeguard Mechanism."
+        ),
+        review_focus=(
+            "Open the new announcement, confirm which reporting year it "
+            "covers and whether it changes a method, a threshold or a "
+            "deadline."
+        ),
+    ),
+    OfficialSource(
+        source_id="au-cer-nger-reporting",
+        title="Report emissions and energy under the NGER scheme",
+        authority="Clean Energy Regulator (Australia)",
+        jurisdiction="au",
+        topics=(
+            "climate", "emissions", "greenhouse-gas", "reporting", "energy",
+            "nger",
+        ),
+        url=(
+            "https://cer.gov.au/schemes/national-greenhouse-and-energy-"
+            "reporting-scheme/report-emissions-and-energy"
+        ),
+        published_on=None,
+        screening_summary=(
+            "The page explains the annual NGER report: who submits it, the "
+            "types of report, the 31 October deadline and how long records "
+            "are kept."
+        ),
+        review_focus=(
+            "Confirm the deadline for the current year, the report type that "
+            "applies and any change to the reporting system."
+        ),
+    ),
+    OfficialSource(
+        source_id="ca-eccc-ghgrp-reporting",
+        title="Greenhouse Gas Reporting Program: facility reporting",
+        authority="Environment and Climate Change Canada",
+        jurisdiction="ca",
+        topics=(
+            "climate", "emissions", "greenhouse-gas", "reporting", "energy",
+            "ghgrp",
+        ),
+        url=(
+            "https://www.canada.ca/en/environment-climate-change/services/"
+            "climate-change/greenhouse-gas-emissions/facility-reporting/"
+            "reporting.html"
+        ),
+        published_on=None,
+        screening_summary=(
+            "The page carries the annual reporting date for Canadian "
+            "facilities, the Canada Gazette notices that set the reporting "
+            "duty, and the reporting system."
+        ),
+        review_focus=(
+            "Check the notice for the current data year, its threshold and "
+            "methods, and the reporting date."
+        ),
+    ),
+    OfficialSource(
+        source_id="ca-osfi-b15",
+        title="Guideline B-15: Climate Risk Management",
+        authority="Office of the Superintendent of Financial Institutions",
+        jurisdiction="ca",
+        topics=(
+            "climate", "disclosure", "reporting", "emissions",
+            "climate-risk", "finance", "banking", "insurance",
+        ),
+        url=(
+            "https://www.osfi-bsif.gc.ca/en/guidance/guidance-library/"
+            "climate-risk-management"
+        ),
+        published_on="2025-03-07",
+        screening_summary=(
+            "OSFI's guideline sets climate risk management and disclosure "
+            "expectations for federally regulated financial institutions, "
+            "with start dates that differ by type of institution."
+        ),
+        review_focus=(
+            "Check which start date applies to the type of institution, and "
+            "any disclosure item whose date is still to be set."
+        ),
+    ),
+    OfficialSource(
+        source_id="ca-bcsc-csa-climate-pause",
+        title="Update on climate-related and diversity-related disclosure projects",
+        authority="British Columbia Securities Commission",
+        jurisdiction="ca",
+        topics=(
+            "climate", "disclosure", "reporting", "securities",
+        ),
+        url=(
+            "https://www.bcsc.bc.ca/about/media-room/news-releases/2025/22-"
+            "csa-updates-market-on-approach-to-climate-related-and-"
+            "diversity-related-disclosure-projects"
+        ),
+        published_on="2025-04-23",
+        screening_summary=(
+            "The securities regulators say they paused work on a mandatory "
+            "climate disclosure rule, and that existing duties to disclose "
+            "material climate-related risks still apply."
+        ),
+        review_focus=(
+            "Confirm that the pause still stands and review material climate "
+            "risk disclosure under the existing securities rules."
+        ),
+    ),
+    OfficialSource(
+        source_id="jp-fsa-ssbj-ordinance",
+        title="Cabinet Office Ordinance requiring SSBJ sustainability disclosure",
+        authority="Financial Services Agency (Japan)",
+        jurisdiction="jp",
+        topics=(
+            "climate", "disclosure", "reporting", "emissions", "ssbj",
+            "issb", "securities",
+        ),
+        url="https://www.fsa.go.jp/news/r7/shouken/20260220/20260220.html",
+        published_on="2026-02-20",
+        screening_summary=(
+            "The FSA's notice (in Japanese) announces the disclosure "
+            "ordinance amendments that require SSBJ-based reporting by the "
+            "largest Prime Market companies, with later updates to the "
+            "notice."
+        ),
+        review_focus=(
+            "Check the average market capitalisation group, the first fiscal "
+            "year it applies to, and any correction or guideline added to the "
+            "notice."
+        ),
+    ),
+    OfficialSource(
+        source_id="jp-moe-ghg-reporting",
+        title="Greenhouse gas accounting, reporting and publication system",
+        authority="Ministry of the Environment (Japan)",
+        jurisdiction="jp",
+        topics=(
+            "climate", "emissions", "greenhouse-gas", "reporting", "energy",
+        ),
+        url="https://policies.env.go.jp/earth/ghg-santeikohyo/about.html",
+        published_on=None,
+        screening_summary=(
+            "The page (in Japanese) describes who must calculate and report "
+            "greenhouse gas emissions every year under the Act on Promotion "
+            "of Global Warming Countermeasures, the thresholds and the "
+            "reporting dates."
+        ),
+        review_focus=(
+            "Check the energy use and gas thresholds, the headcount test and "
+            "the reporting date for the type of emitter."
+        ),
+    ),
+    OfficialSource(
+        source_id="sg-acra-sustainability-timeline",
+        title="Sustainability reporting and assurance requirements",
+        authority="Accounting and Corporate Regulatory Authority (Singapore)",
+        jurisdiction="sg",
+        topics=(
+            "climate", "disclosure", "reporting", "emissions", "issb",
+            "assurance",
+        ),
+        url=(
+            "https://www.acra.gov.sg/regulations/sustainability-reporting/"
+            "requirements-timeline/"
+        ),
+        published_on=None,
+        screening_summary=(
+            "ACRA's page sets out who must report, when each climate "
+            "disclosure and assurance requirement starts for listed and large "
+            "non-listed companies, and the exemptions."
+        ),
+        review_focus=(
+            "Check the company's listing status and size group, the first "
+            "financial year for each disclosure, and any exemption."
+        ),
+    ),
+    OfficialSource(
+        source_id="sg-nccs-carbon-tax",
+        title="Carbon tax",
+        authority="National Climate Change Secretariat (Singapore)",
+        jurisdiction="sg",
+        topics=(
+            "climate", "emissions", "greenhouse-gas", "reporting", "energy",
+            "carbon-tax", "carbon-price", "carbon-credits",
+        ),
+        url=(
+            "https://www.nccs.gov.sg/singapores-climate-action/mitigation-"
+            "efforts/carbontax/"
+        ),
+        published_on=None,
+        screening_summary=(
+            "The government's page gives the carbon tax rate for each year, "
+            "the emission threshold for taxable facilities, the rules for "
+            "international carbon credits and the transition framework."
+        ),
+        review_focus=(
+            "Check the facility's emissions against the threshold, the rate "
+            "for the emissions year and the credit limit. Report and "
+            "monitoring plan dates are on the National Environment Agency's "
+            "site."
+        ),
+    ),
+    OfficialSource(
+        source_id="uk-fca-climate-reporting",
+        title="Climate and sustainability reporting requirements",
+        authority="Financial Conduct Authority (UK)",
+        jurisdiction="uk",
+        topics=(
+            "climate", "disclosure", "reporting", "emissions", "uk-srs",
+            "issb", "tcfd", "listing",
+        ),
+        url=(
+            "https://www.fca.org.uk/firms/climate-change-sustainable-"
+            "finance/reporting-requirements"
+        ),
+        published_on=None,
+        screening_summary=(
+            "The FCA's page sets out climate and sustainability reporting "
+            "rules for listed companies and regulated firms, including the UK "
+            "SRS listing rules for periods starting on or after 1 January "
+            "2027."
+        ),
+        review_focus=(
+            "Check the listing category, the first accounting period, the "
+            "reliefs and what must be explained when a disclosure is left "
+            "out."
+        ),
+    ),
+    OfficialSource(
+        source_id="uk-fca-sdr",
+        title="Sustainability Disclosure Requirements (SDR) regime",
+        authority="Financial Conduct Authority (UK)",
+        jurisdiction="uk",
+        topics=(
+            "disclosure", "reporting", "sdr", "finance", "labels",
+            "asset-management",
+        ),
+        url=(
+            "https://www.fca.org.uk/firms/climate-change-and-sustainable-"
+            "finance/sustainability-disclosure-requirements-sdr-regime"
+        ),
+        published_on=None,
+        screening_summary=(
+            "The FCA's page covers the naming, marketing and disclosure rules "
+            "for asset managers, the voluntary investment labels, duties for "
+            "distributors and the anti-greenwashing rule for all authorised "
+            "firms."
+        ),
+        review_focus=(
+            "Check whether the firm or product is in scope, which label or "
+            "naming rule applies, and any new handbook change or date."
+        ),
+    ),
+    OfficialSource(
+        source_id="uk-gov-srs",
+        title="UK Sustainability Reporting Standards",
+        authority="Department for Business and Trade (UK)",
+        jurisdiction="uk",
+        topics=(
+            "climate", "disclosure", "reporting", "emissions", "uk-srs",
+            "issb",
+        ),
+        url=(
+            "https://www.gov.uk/guidance/uk-sustainability-reporting-"
+            "standards"
+        ),
+        published_on=None,
+        screening_summary=(
+            "The government's page for UK SRS S1 and S2 says who can use "
+            "them, how the FCA listing rules refer to them, and whether wider "
+            "requirements are planned."
+        ),
+        review_focus=(
+            "Check whether use is still voluntary for the company and whether "
+            "a new duty has been proposed for large companies."
+        ),
+    ),
+    OfficialSource(
+        source_id="uk-gov-cbam",
+        title="Prepare for the Carbon Border Adjustment Mechanism (CBAM)",
+        authority="HM Revenue & Customs (UK)",
+        jurisdiction="uk",
+        topics=(
+            "cbam", "customs", "carbon-border", "emissions", "trade",
+            "climate",
+        ),
+        url=(
+            "https://www.gov.uk/government/collections/carbon-border-"
+            "adjustment-mechanism"
+        ),
+        published_on=None,
+        screening_summary=(
+            "The collection links the government's guidance on the UK CBAM "
+            "that starts on 1 January 2027: goods in scope, records, "
+            "registration, rates and reliefs, and legislation."
+        ),
+        review_focus=(
+            "Open the new guidance and check which goods and importers it "
+            "covers, what records are needed and when registration opens."
+        ),
+    ),
+    OfficialSource(
+        source_id="uk-defra-biodiversity-net-gain",
+        title="Understanding biodiversity net gain",
+        authority="Department for Environment, Food & Rural Affairs (UK)",
+        jurisdiction="uk",
+        topics=(
+            "biodiversity", "nature", "habitat", "land-use", "planning",
+        ),
+        url=(
+            "https://www.gov.uk/guidance/understanding-biodiversity-net-"
+            "gain"
+        ),
+        published_on=None,
+        screening_summary=(
+            "The government's guidance explains the 10 percent biodiversity "
+            "net gain requirement for development in England, who it applies "
+            "to and how it is met."
+        ),
+        review_focus=(
+            "Check the exemptions, the treatment of major infrastructure "
+            "projects and any new start date."
+        ),
+    ),
 )
+
+
+# NS7: official pages this reader cannot read. A site that refuses automated
+# readers is left alone, never read by another route; a pack or watch for the
+# country names the page instead, so its silence is not taken for "no change".
+@dataclass(frozen=True)
+class UnreadPage:
+    jurisdiction: str
+    title: str
+    authority: str
+    url: str
+    reason: str
+
+
+_REFUSES = "the site refused our automated reader"
+UNREAD_OFFICIAL_PAGES: tuple[UnreadPage, ...] = (
+    UnreadPage(
+        jurisdiction="ca",
+        title="Effective dates of the Canadian Sustainability Disclosure Standards",
+        authority="Financial Reporting & Assurance Standards Canada",
+        url="https://www.frascanada.ca/en/sustainability/effective-dates",
+        reason=_REFUSES,
+    ),
+    UnreadPage(
+        jurisdiction="jp",
+        title="Emissions trading system under the GX Promotion Act",
+        authority="Ministry of Economy, Trade and Industry (Japan)",
+        url=("https://www.meti.go.jp/policy/energy_environment/"
+             "global_warming/ets.html"),
+        reason=_REFUSES,
+    ),
+    UnreadPage(
+        jurisdiction="sg",
+        title="Measuring and reporting greenhouse gas emissions",
+        authority="National Environment Agency (Singapore)",
+        url=("https://www.nea.gov.sg/service-and-information/climate-change/"
+             "carbon-tax/measuring-reporting-ghg-emissions"),
+        reason="the page returned no readable text to our automated reader",
+    ),
+)
+
+
+def unread_pages(jurisdiction: str) -> list[dict[str, str]]:
+    return [asdict(page) for page in UNREAD_OFFICIAL_PAGES
+            if jurisdiction in (page.jurisdiction, "global")]
 
 
 _SOURCE_BY_ID = {source.source_id: source for source in OFFICIAL_SOURCES}
@@ -356,6 +770,25 @@ def _validate_final_url(source: OfficialSource, final_url: str) -> None:
         )
 
 
+_META_CHARSET = re.compile(rb"<meta[^>]+charset\s*=\s*[\"']?\s*([a-z0-9_\-]+)", re.I)
+
+
+def _charset(declared: str | None, raw: bytes) -> str:
+    """NS5: the header's charset, else the one the page declares in its own
+    head (Japanese ministries may omit it from the header), else UTF-8."""
+    if declared:
+        return declared
+    found = _META_CHARSET.search(raw[:4096])
+    if found:
+        name = found.group(1).decode("ascii")
+        try:
+            codecs.lookup(name)
+            return name
+        except LookupError:
+            pass
+    return "utf-8"
+
+
 def fetch_official_source(
     source: OfficialSource,
     *,
@@ -379,8 +812,8 @@ def fetch_official_source(
             final_url = response.geturl()
             _validate_final_url(source, final_url)
             content_type = response.headers.get_content_type()
-            charset = response.headers.get_content_charset() or "utf-8"
             raw = response.read(MAX_RESPONSE_BYTES + 1)
+            charset = _charset(response.headers.get_content_charset(), raw)
             if len(raw) > MAX_RESPONSE_BYTES:
                 raise SourceFetchError(
                     f"source exceeds {MAX_RESPONSE_BYTES} bytes: {source.source_id}"
@@ -447,6 +880,12 @@ def select_sources(
     return sorted(candidates, key=lambda source: source.source_id)
 
 
+def topics_for(jurisdiction: str) -> list[str]:
+    """Every topic that selects at least one page for this jurisdiction."""
+    return sorted({topic for source in select_sources(jurisdiction)
+                   for topic in source.topics})
+
+
 def _file_sha(path: Path) -> str | None:
     if not path.exists():
         return None
@@ -505,6 +944,15 @@ def save_snapshot_store(path: Path, snapshots: list[dict[str, Any]]) -> dict[str
     return journal_record
 
 
+# NS4: 25 words bound an excerpt only where words are separated by spaces. A
+# Japanese page has almost none, so a character bound applies as well.
+EXCERPT_CHAR_LIMIT = 300
+
+
+def _content_excerpt(text: str, word_limit: int = 25) -> str:
+    return " ".join(text.split()[:word_limit])[:EXCERPT_CHAR_LIMIT]
+
+
 def _diff_excerpt(previous: str, current: str, word_limit: int = 25) -> list[str]:
     diff = unified_diff(
         previous.splitlines(),
@@ -516,6 +964,7 @@ def _diff_excerpt(previous: str, current: str, word_limit: int = 25) -> list[str
     )
     lines = []
     remaining = word_limit
+    characters = EXCERPT_CHAR_LIMIT
     for line in diff:
         if line.startswith(("---", "+++", "@@")):
             lines.append(line)
@@ -526,12 +975,50 @@ def _diff_excerpt(previous: str, current: str, word_limit: int = 25) -> list[str
             continue
         selected = words[:remaining]
         prefix = line[:1] if line[:1] in {"+", "-", " "} else ""
-        lines.append(prefix + " ".join(selected))
+        kept = " ".join(selected)[:characters]
+        lines.append(prefix + kept)
         remaining -= len(selected)
+        characters -= len(kept)
         if remaining <= 0:
             lines.append("... exact diff excerpt limited to 25 source words ...")
             break
+        if characters <= 0:
+            lines.append("... exact diff excerpt limited to "
+                         f"{EXCERPT_CHAR_LIMIT} characters ...")
+            break
     return lines
+
+
+MAX_PARALLEL_HOSTS = 6
+
+
+def _retrieve_all(
+    sources: list[OfficialSource],
+    fetcher: Callable[[OfficialSource], dict[str, Any]],
+) -> list[dict[str, Any] | Exception]:
+    """NS6: one result or error per source, in the order given. Different
+    regulators are read side by side; one regulator's pages are read one at a
+    time, so a longer registry does not make a call slower or crowd a site."""
+    by_host: dict[str, list[int]] = {}
+    for index, source in enumerate(sources):
+        by_host.setdefault(urlparse(source.url).hostname or "", []).append(index)
+    results: list[Any] = [None] * len(sources)
+
+    def read_host(indexes: list[int]) -> None:
+        for index in indexes:
+            try:
+                results[index] = fetcher(sources[index])
+            except Exception as exc:
+                results[index] = exc
+
+    if len(by_host) <= 1:
+        for indexes in by_host.values():
+            read_host(indexes)
+        return results
+    with ThreadPoolExecutor(
+            max_workers=min(MAX_PARALLEL_HOSTS, len(by_host))) as pool:
+        list(pool.map(read_host, by_host.values()))
+    return results
 
 
 def collect_source_evidence(
@@ -545,9 +1032,11 @@ def collect_source_evidence(
     evidence: list[dict[str, Any]] = []
     persisted: list[dict[str, Any]] = []
     errors: list[dict[str, Any]] = []
-    for source in sources:
+    for source, outcome in zip(sources, _retrieve_all(sources, fetcher)):
         try:
-            snapshot = fetcher(source)
+            if isinstance(outcome, Exception):
+                raise outcome
+            snapshot = outcome
             normalized_text = str(snapshot["normalized_text"])
             previous = previous_sources.get(source.source_id)
             if not previous:
@@ -575,7 +1064,7 @@ def collect_source_evidence(
             }
             public_snapshot.update({
                 "change_status": change_status,
-                "content_excerpt": " ".join(normalized_text.split()[:25]),
+                "content_excerpt": _content_excerpt(normalized_text),
                 "diff_excerpt": diff_excerpt,
             })
             evidence.append(public_snapshot)

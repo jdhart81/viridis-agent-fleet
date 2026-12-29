@@ -237,6 +237,7 @@ def test_ep5_redirect_off_epa_fails_closed(web, source_id):
 def test_ep6_earlier_sources_are_unchanged_and_in_place():
     ids = [s.source_id for s in OFFICIAL_SOURCES]
     assert ids[:len(EARLIER_SOURCES)] == EARLIER_SOURCES
-    assert ids[len(EARLIER_SOURCES):] == [
+    # later pages are only ever appended
+    assert ids[len(EARLIER_SOURCES):len(EARLIER_SOURCES) + 4] == [
         "epa-ghgrp-rulemaking", "epa-oil-gas-air-rules",
         "epa-power-plant-ghg-standards", "epa-methane-super-emitter"]
