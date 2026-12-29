@@ -598,13 +598,9 @@ class RegulatoryRadarCore:
         if not isinstance(payload, dict):
             return None
         action = payload.get("action")
-        if action in {"scan", "monitor_changes"}:
-            if _readable_scope(payload):
-                return None
-        elif action in {"assess", "watch_changes", "build_evidence_pack"}:
-            if not self._refused_without_work(action, payload):
-                return None
-        else:
+        if action not in self.KNOWN_ACTIONS:
+            return None
+        if not self._refused_without_work(action, payload):
             return None
         # NC1 (2026-11-15): an unreadable jurisdiction or sector is refused
         # here too, not only a missing one: the engine cannot attempt it, so
@@ -619,25 +615,34 @@ class RegulatoryRadarCore:
         """NC4 (2026-12-29): True when the engine refuses this call before it
         computes or fetches anything: an input it cannot read, a runtime that
         does not retrieve pages, or a selection that matches no registered
-        page. It never fetches; anything the engine can attempt is False."""
+        page. It never fetches; anything the engine can attempt is False. Its
+        caller still asks the engine, so a wrong True here never answers a
+        call the engine would have served."""
+        data = dict(payload)
         try:
+            if action == "scan":
+                validate_scan_input(data)
+                return not _readable_scope(data)
+            if action == "monitor_changes":
+                validate_monitor_changes_input(data)
+                return not _readable_scope(data)
             if action == "assess":
-                validated = validate_compliance_assessment_input(dict(payload))
+                validated = validate_compliance_assessment_input(data)
                 _sector_or_teach(validated.get("sector"))
                 return False
             if action == "watch_changes":
-                validated = validate_watch_changes_input(dict(payload))
-                if not self.live_fetch_enabled or self.snapshot_store_path is None:
-                    return True
+                # Whether this runtime can watch is left to the engine: a
+                # caller without a seat is owed the seat answer first.
+                validated = validate_watch_changes_input(data)
                 source_ids = []
             else:
-                validated = validate_evidence_pack_input(dict(payload))
+                validated = validate_evidence_pack_input(data)
                 if not self.live_fetch_enabled:
                     return True
                 source_ids = validated["source_ids"]
             return not select_sources(
                 validated["jurisdiction"], validated["topics"], source_ids)
-        except (ValidationError, ValueError):
+        except Exception:
             return True
 
     async def process(self, input_data: dict) -> dict:
@@ -1463,8 +1468,19 @@ class RegulatoryRadarCore:
         return {"official_pages_not_read": pages} if pages else {}
 
     @staticmethod
-    def _topic_help(jurisdiction: Jurisdiction) -> Dict[str, any]:
+    def _topic_help(jurisdiction: Jurisdiction,
+                    source_ids: Optional[List[str]] = None) -> Dict[str, any]:
         """NS3: a topic that matches no page is answered with the ones that do."""
+        if source_ids:
+            return {
+                "available_topics": sorted({
+                    topic for source in select_sources(
+                        jurisdiction.value, source_ids=source_ids)
+                    for topic in source.topics}),
+                "next_step": ("call again with one of available_topics, which "
+                              "are the topics of the source_ids you gave, or "
+                              "leave topics out to get all of those pages"),
+            }
         return {
             "available_topics": topics_for(jurisdiction.value),
             "next_step": ("call again with one of available_topics, or leave "
@@ -1523,7 +1539,7 @@ class RegulatoryRadarCore:
                     "no registry-owned official sources match this "
                     "jurisdiction and topic selection"
                 ),
-                **self._topic_help(jurisdiction),
+                **self._topic_help(jurisdiction, source_ids),
             }
 
         try:
@@ -1741,6 +1757,14 @@ class RegulatoryRadarCore:
         }
 
     @staticmethod
+    def _never_swept(latest, sources) -> bool:
+        checked = latest.get("checked_source_ids")
+        if checked is None:                # a sweep written before WG4
+            return False
+        seen = set(checked) | set(latest.get("failed_source_ids") or [])
+        return any(source.source_id not in seen for source in sources)
+
+    @staticmethod
     def _sweep_coverage(latest, store, source_ids) -> Dict[str, Dict[str, any]]:
         """WG4: for each source id, whether the last sweep checked it, and why not."""
         snapshots = (store or {}).get("sources", {})
@@ -1909,7 +1933,11 @@ class RegulatoryRadarCore:
             swept_at = datetime.fromisoformat(
                 str(latest["at"]).replace("Z", "+00:00")).replace(tzinfo=None)
             age_hours = (datetime.utcnow() - swept_at).total_seconds() / 3600
-        if latest is None or age_hours > max_age_hours:
+        # WG5: a page registered after the last sweep has never been read, so
+        # a paid poll for it reads now instead of reporting that it did not.
+        # A sweep lists every page as checked or failed, so this runs once.
+        if (latest is None or age_hours > max_age_hours
+                or self._never_swept(latest, sources)):
             swept_now = await self.sweep_sources()
             if swept_now.get("status") != "success":
                 return swept_now
@@ -1961,6 +1989,24 @@ class RegulatoryRadarCore:
             if "note" in entry:
                 item["note"] = entry["note"]
             watched.append(item)
+        if not changes and len(failed) == len(sources):
+            # WG6: nothing was read and nothing is on record, so this answer
+            # determines nothing; an error lets the payment lane give it back.
+            return {
+                "status": "error",
+                "error_type": "BackendError",
+                "message": ("none of the official pages for this selection "
+                            "could be read in the last sweep, so there is "
+                            "nothing to report; poll again with the same since"),
+                "watch_status": "failed",
+                "since": since,
+                "last_sweep_at": latest["at"],
+                "sources_watched": watched,
+                "could_not_check": [
+                    {"source_id": source_id,
+                     "reason": coverage[source_id]["could_not_check_reason"]}
+                    for source_id in failed],
+            }
         coverage_note = (
             "A change means the visible text of a listed official page "
             "differed between two retrievals. It is not a legal "

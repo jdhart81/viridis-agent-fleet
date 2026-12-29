@@ -20,6 +20,11 @@ NS7  an answer for a country names its official pages that Radar cannot read;
 NC4  _paid_preflight answers exactly what the engine answers for a refused
      assess, watch or pack call, without fetching, and stays out of the way of
      every call the engine can attempt
+NS8  a diff excerpt always shows what changed: no budget is spent on unchanged
+     text, a long line starts near its difference, and new text is always seen
+WG5  a paid poll reads pages that no sweep has read yet
+WG6  a poll that could read none of its pages and has nothing on record is an
+     error, so the payment lane can give the charge back
 """
 import email.message
 import sys
@@ -196,7 +201,7 @@ async def test_ns4_excerpts_are_bounded_without_spaces(tmp_path):
 
 def test_ns4_english_excerpts_are_unchanged():
     lines = _diff_excerpt("The rule is open.", " ".join(["word"] * 40))
-    assert lines[-1] == "... exact diff excerpt limited to 25 source words ..."
+    assert lines[-1].startswith("... exact diff excerpt limited to 25 source words")
     assert lines[-2] == "+" + " ".join(["word"] * 21)
 
 
@@ -226,6 +231,8 @@ class Response:
     ("shift_jis", "text/html", '<meta charset="shift_jis">'),
     ("euc_jp", "text/html",
      '<meta http-equiv="Content-Type" content="text/html; charset=EUC-JP">'),
+    ("cp932", "text/html; charset=Shift_JIS", ""),
+    ("cp932", "text/html", '<meta charset="x-sjis">'),
     ("utf-8", "text/html; charset=utf-8", '<meta charset="shift_jis">'),
     ("utf-8", "text/html", ""),
     ("utf-8", "text/html", '<meta charset="not-a-codec">'),
@@ -233,6 +240,8 @@ class Response:
 def test_ns5_the_declared_charset_is_used(monkeypatch, codec, content_type, meta):
     source = next(s for s in OFFICIAL_SOURCES if s.source_id == "jp-moe-ghg-reporting")
     text = "排出量取引制度の届出は九月三十日までに行う。" * 6
+    if codec == "cp932":
+        text += "第①号 ㈱髙島屋"
     body = f"<html><head>{meta}</head><body><main>{text}</main></body></html>"
     monkeypatch.setattr(live_sources, "urlopen", lambda request, timeout=None:
                         Response(request.full_url, body.encode(codec), content_type))
@@ -279,6 +288,15 @@ REFUSED = [
     {"action": "watch_changes", "jurisdiction": "sg", "topics": ["no-such-topic"]},
     {"action": "watch_changes", "jurisdiction": "sg", "since": -1},
     {"action": "assess", "jurisdiction": "uk", "sector": "energy"},
+    {"action": "assess", "company_name": "Example", "jurisdiction": "uk",
+     "sector": "energy", "disclosures": "TCFD"},
+    {"action": "assess", "company_name": "Example", "jurisdiction": "uk",
+     "sector": "energy", "entity_profile": {1: 2, "zz": 3}},
+    {"action": "build_evidence_pack", "jurisdiction": "jp",
+     "lookback_days": float("inf")},
+    {"action": "monitor_changes", "jurisdiction": "jp", "lookback_days": 0},
+    {"action": "monitor_changes", "jurisdiction": "jp", "topics": "climate"},
+    {"action": "scan", "jurisdiction": "jp", "query": 5},
     {"action": "assess", "company_name": "Example", "jurisdiction": "uk"},
     {"action": "assess", "company_name": "Example", "jurisdiction": "uk",
      "sector": "alchemy"},
@@ -292,6 +310,8 @@ ATTEMPTED = [
     {"action": "assess", "company_name": "Example", "jurisdiction": "uk",
      "sector": "energy"},
     {"action": "scan", "jurisdiction": "au"},
+    {"action": "scan", "jurisdiction": "au", "sector": "Tech", "query": "scope 3"},
+    {"action": "monitor_changes", "jurisdiction": "au", "topics": ["anything"]},
     {"action": "describe"},
 ]
 
@@ -321,6 +341,98 @@ async def test_nc4_a_call_the_engine_can_attempt_is_left_alone(tmp_path, request
 @pytest.mark.asyncio
 async def test_nc4_a_runtime_without_retrieval_refuses_before_counting():
     radar = RegulatoryRadarCore(live_fetcher=no_fetch, live_fetch_enabled=False)
-    for action in ("build_evidence_pack", "watch_changes"):
-        early = await radar._paid_preflight({"action": action, "jurisdiction": "au"})
-        assert early is not None and early["status"] == "error"
+    early = await radar._paid_preflight(
+        {"action": "build_evidence_pack", "jurisdiction": "au"})
+    assert early is not None and early["status"] == "error"
+    # a watch is left to the paid lane: a caller without a seat is told about
+    # the seat, not about this runtime
+    assert await radar._paid_preflight(
+        {"action": "watch_changes", "jurisdiction": "au"}) is None
+
+
+# NS3: the topics offered are ones that work with the same source_ids ---------
+@pytest.mark.asyncio
+async def test_ns3_topic_help_fits_the_source_ids_given(tmp_path):
+    radar = core(tmp_path)
+    request = {"action": "build_evidence_pack", "jurisdiction": "au",
+               "source_ids": ["uk-gov-srs"], "topics": ["cbam"]}
+    refused = await radar.process(dict(request))
+    assert refused["status"] == "error" and "nger" not in refused["available_topics"]
+    for topic in refused["available_topics"]:
+        again = await radar.process({**request, "topics": [topic]})
+        assert again["status"] == "success", topic
+
+
+# NS8 -----------------------------------------------------------------------
+def quoted(lines):
+    return [l for l in lines[2:] if l[:1] in "+-"]
+
+
+def test_ns8_unchanged_text_is_not_quoted_and_the_change_is():
+    same = ["説明" * 100, "概要" * 100]
+    lines = _diff_excerpt("\n".join(same + ["期限は七月三十一日"]),
+                          "\n".join(same + ["期限は九月三十日"]))
+    assert quoted(lines) == ["-期限は七月三十一日", "+期限は九月三十日"]
+    english = [" ".join(f"w{i}" for i in range(15)), " ".join(f"v{i}" for i in range(15))]
+    lines = _diff_excerpt("\n".join(english + ["Report by 31 July"]),
+                          "\n".join(english + ["Report by 30 September"]))
+    assert quoted(lines) == ["-Report by 31 July", "+Report by 30 September"]
+
+
+def test_ns8_a_change_deep_in_a_long_line_is_shown():
+    lines = _diff_excerpt("制度の説明" * 200 + "期限は七月", "制度の説明" * 200 + "期限は九月")
+    old, new = quoted(lines)
+    assert old.endswith("期限は七月") and new.endswith("期限は九月")
+    long = " ".join(f"w{i}" for i in range(80))
+    old, new = quoted(_diff_excerpt(long + " due 31 July", long + " due 30 September"))
+    assert old.endswith("due 31 July") and new.endswith("due 30 September")
+
+
+def test_ns8_long_removed_text_never_hides_the_new_text():
+    lines = _diff_excerpt("\n".join("旧" * 400 for _ in range(3)), "新しい期限")
+    assert "+新しい期限" in lines and "limited" in lines[-1]
+
+
+def test_ns8_text_that_looks_like_a_diff_header_is_bounded_too():
+    for before, after in (("-- " + "a" * 5000, "x"), ("x", "++ " + "b" * 5000)):
+        body = quoted(_diff_excerpt(before, after))
+        assert sum(len(l) - 1 for l in body) <= EXCERPT_CHAR_LIMIT
+
+
+# WG5 / WG6 -----------------------------------------------------------------
+@pytest.mark.asyncio
+async def test_wg5_a_new_countrys_first_poll_reads_its_pages(tmp_path, monkeypatch):
+    import src.core as core_module
+    every = OFFICIAL_SOURCES
+    earlier = tuple(s for s in every if s.jurisdiction not in NATIONAL)
+    radar = core(tmp_path)
+    for module in (live_sources, core_module):
+        monkeypatch.setattr(module, "OFFICIAL_SOURCES", earlier)
+    assert (await radar.sweep_sources())["sources_checked"] == len(earlier)
+    for module in (live_sources, core_module):
+        monkeypatch.setattr(module, "OFFICIAL_SOURCES", every)
+    first = await radar.process({"action": "watch_changes", "jurisdiction": "au"})
+    assert first["watch_status"] == "complete" and first["swept_for_this_call"]
+    assert first["changes"] == [] and len(first["baseline_only"]) == 3
+    second = await radar.process({"action": "watch_changes", "jurisdiction": "jp"})
+    assert second["swept_for_this_call"] is False
+
+
+@pytest.mark.asyncio
+async def test_wg6_a_poll_that_read_nothing_is_an_error(tmp_path):
+    down = {"au"}
+
+    def fetch(source):
+        if source.jurisdiction in down:
+            raise SourceFetchError("down")
+        return page(source)
+    radar = core(tmp_path, fetch)
+    request = {"action": "watch_changes", "jurisdiction": "au"}
+    answer = await radar.process(dict(request))
+    assert answer["status"] == "error" and answer["error_type"] == "BackendError"
+    assert len(answer["could_not_check"]) == 3 and "changes" not in answer
+    # a failing page is retried by the next due sweep, not by every poll
+    again = await radar.process(dict(request))
+    assert again["last_sweep_at"] == answer["last_sweep_at"]
+    uk = await radar.process({**request, "jurisdiction": "uk"})
+    assert uk["status"] == "success" and uk["watch_status"] == "complete"

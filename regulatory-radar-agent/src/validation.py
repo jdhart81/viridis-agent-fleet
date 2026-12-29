@@ -286,10 +286,14 @@ def validate_scan_input(data: dict) -> Dict[str, Any]:
                 reason=f"Unrecognized sector; valid: {sorted(VALID_SECTORS)}"
             ))
 
+    query = data.get("query")
+    if query is not None and not isinstance(query, str):
+        raise ValidationError("query", query, "must be a string when provided")
+
     validated = {
         "jurisdiction": jurisdiction,
         "sector": sector,
-        "query": data.get("query"),
+        "query": query,
         "_validation_warnings": warnings,
     }
 
@@ -337,7 +341,7 @@ def _optional_entity_profile(profile):
             "must be an object when provided, e.g. {\"entity_form\": "
             "\"corporation\", \"formed_under_us_law\": true, "
             "\"does_business_in_california\": true, \"exemption\": \"none\"}")
-    unknown = sorted(set(profile) - set(ENTITY_PROFILE_FIELDS))
+    unknown = sorted(set(profile) - set(ENTITY_PROFILE_FIELDS), key=str)
     if unknown:
         raise ValidationError("entity_profile", unknown,
                               f"unsupported fields; allowed: {list(ENTITY_PROFILE_FIELDS)}")
@@ -400,6 +404,13 @@ def validate_compliance_assessment_input(data: dict) -> Dict[str, Any]:
             "sector", sector,
             f"must be one of: {sorted(VALID_SECTORS)}"
         )
+
+    # Disclosures — optional list (A5)
+    disclosures = data.get("disclosures")
+    if disclosures is not None and not isinstance(disclosures, (list, tuple)):
+        raise ValidationError(
+            "disclosures", disclosures,
+            "must be a list of rule ids, standards or requirement text")
 
     # Existing compliance data — optional, validate structure
     existing_compliance = data.get("existing_compliance", {})
@@ -545,7 +556,7 @@ def validate_monitor_changes_input(data: dict) -> Dict[str, Any]:
                 "lookback_days", lookback_raw,
                 "must be an integer (no fractional days)"
             )
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValidationError(
             "lookback_days", lookback_raw, "must be an integer"
         )
@@ -629,7 +640,7 @@ def validate_evidence_pack_input(data: dict) -> Dict[str, Any]:
         "annual_revenue_usd", "employee_count", "notes",
     }
     unknown_profile_fields = sorted(
-        set(company_profile) - allowed_profile_fields
+        set(company_profile) - allowed_profile_fields, key=str
     )
     if unknown_profile_fields:
         raise ValidationError(
