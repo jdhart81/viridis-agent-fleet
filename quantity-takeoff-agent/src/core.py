@@ -49,6 +49,9 @@ QT17 A dimension's unit sent beside it as "<name>_unit" ("length": 20,
      recorded in geometry.dimension_names_read. Unit spellings written with
      underscores ("sq_ft", "square_feet", "cubic_yards") are read as the
      same words with spaces; nothing else about a spelling is loosened.
+QT17a The same underscore spellings are read inside the one-string form
+     ("500 sq_ft", "3 cubic_yards") exactly as the spaced words (QT11 rules
+     otherwise unchanged: the unit must name a unit of the dimension's group).
 """
 
 from __future__ import annotations
@@ -175,10 +178,11 @@ def _canonical_unit(unit: str, group: str) -> Optional[str]:
 
 
 # QT11: one decimal number, then a unit made of letters, spaces, dots, ^ and
-# the superscripts. Quote marks (feet/inches) are deliberately not accepted.
+# the superscripts (QT17a: and underscores, so "500 sq_ft" reads as
+# "500 sq ft"; the unit must still name a pack unit of the group). Quote marks (feet/inches) are deliberately not accepted.
 _NUMBER_UNIT = re.compile(
     r"^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*"
-    r"([A-Za-z][A-Za-z0-9 .\^\u00b2\u00b3]*?)\s*$")
+    r"([A-Za-z][A-Za-z0-9 ._\^\u00b2\u00b3]*?)\s*$")
 
 
 def _split_number_unit(raw: Any, group: str) -> Optional[tuple[str, str]]:
