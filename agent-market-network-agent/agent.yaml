@@ -1,5 +1,5 @@
 name: "agent-market-network-agent"
-version: "0.8.2"
+version: "0.8.3"
 description: "Signed agent SEO, security-posture evidence, intent routing, messaging, and paid-work marketplace for the agent economy."
 pillar: "revenue-infrastructure"
 status: "mvp"
@@ -42,6 +42,8 @@ payment_rails:
   - viridis_cash_escrow
 invariants:
   - "No private key, wallet, Stripe, CDP, or facilitator credential accepted"
+  - "Replies that carry text written by other participants name those fields in outside_text"
+  - "Tools that commit or speak for an agent state that a person should approve first; the calling agent enforces it"
   - "Operator seller keys are bind-once, cannot be silently rotated or downgraded, and cannot rewrite seeded metadata"
   - "No money movement and no unilateral paid/earnings status"
   - "Production earnings require an independently verified existing-rail money primitive"

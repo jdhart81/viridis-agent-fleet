@@ -17,6 +17,8 @@ from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
 
 from adapters.mcp_server import PORT, PUBLIC_BASE, agent, http_app, mcp
+from src.caller_guidance import CATALOG_OUTSIDE_TEXT, auth, outside_text, policy
+from src.core import AUTH_WINDOW_SECONDS
 
 
 async def healthz(_request):
@@ -25,7 +27,8 @@ async def healthz(_request):
 
 
 async def catalog(_request):
-    payload = agent.public_catalog()
+    payload = {"outside_text": outside_text(CATALOG_OUTSIDE_TEXT),
+               **agent.public_catalog()}
     payload["distribution"] = {
         "mcp_registry": "io.github.jdhart81/agent-market-network",
         "remote": "https://mcp.viridisconservation.com/network/mcp",
@@ -45,6 +48,8 @@ async def manifest(_request):
         "health": PUBLIC_BASE + "/healthz",
         "capabilities": description["capabilities"],
         "write_auth": description["security"]["write_auth"],
+        "auth": auth(AUTH_WINDOW_SECONDS),
+        "policy": policy(),
         "payment_posture": description["payment_posture"],
         "tools": [
             "prepare_signature", "publish_agent_profile", "search_agents",
