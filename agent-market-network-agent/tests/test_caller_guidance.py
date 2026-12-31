@@ -49,7 +49,8 @@ def planted_paths(value, words, path=""):
 
 def assert_labelled(reply, words):
     """Every planted string sits under a field that the reply names as outside text."""
-    fields = reply.get("outside_text", {}).get("fields", [])
+    # SDK 1.x sends an absent envelope field as null; SDK 2.x leaves it out.
+    fields = (reply.get("outside_text") or {}).get("fields", [])
     found = planted_paths(reply["data"], words)
     missed = {path for path in found
               if not any(re.match(re.escape(name) + r"($|[.\[])", path) for name in fields)}
@@ -179,8 +180,8 @@ def test_cg1_paths_exist_in_the_replies(market):
 
 
 def test_cg1_errors_and_own_text_carry_no_notice():
-    assert "outside_text" not in call("get_work", {"work_id": "missing-work"})
-    assert "outside_text" not in call("network_status", {})
+    assert not call("get_work", {"work_id": "missing-work"}).get("outside_text")
+    assert not call("network_status", {}).get("outside_text")
 
 
 def test_cg2_reading_tools_say_so_before_a_call():
