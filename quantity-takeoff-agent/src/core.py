@@ -52,6 +52,15 @@ QT17 A dimension's unit sent beside it as "<name>_unit" ("length": 20,
 QT17a The same underscore spellings are read inside the one-string form
      ("500 sq_ft", "3 cubic_yards") exactly as the spaced words (QT11 rules
      otherwise unchanged: the unit must name a unit of the dimension's group).
+QT18 An assembly name is read with any case, spaces or hyphens ("Concrete
+     Slab", "concrete-slab"), as the plural or singular of a pack name
+     ("concrete_slabs", "cabinet"), or as one of the listed spellings that
+     name exactly one pack assembly ("gravel_base" -> aggregate_base,
+     "footing" -> concrete_footing, "slab_on_grade" -> concrete_slab). The
+     line records geometry.assembly_read {sent, read_as}; quantities equal the
+     same item sent with the pack name. Any other name stays indeterminate,
+     and the reason names up to three closest pack assemblies without
+     picking one.
 """
 
 from __future__ import annotations
@@ -374,6 +383,58 @@ def _read_unit_suffixed_names(dimensions: dict,
             read[name] = base
             break
     return out, read
+
+
+# QT18: assembly names as callers write them. Each spelling below names the
+# one pack assembly whose formula and material it already means, so reading
+# it never changes which factor applies. Spellings that could mean another
+# material or method ("shingles", "roofing", "brick", "rebar", "floor",
+# "wall_framing", "foundation_wall") are deliberately absent.
+ASSEMBLY_ALIASES = {
+    "aggregate_base": ("gravel_base", "base_gravel", "aggregate_base_course"),
+    "concrete_footing": ("footing", "footer", "concrete_footer", "strip_footing",
+                         "continuous_footing"),
+    "concrete_slab": ("slab", "slab_on_grade", "concrete_slab_on_grade",
+                      "concrete_floor_slab"),
+    "cmu_wall": ("cmu", "cmu_block_wall", "concrete_block_wall", "block_wall"),
+    "drywall": ("gypsum_board", "gypsum_wallboard"),
+    "cabinets": ("cabinetry",),
+}
+_ASSEMBLY_SPELLINGS = {alias: name for name, spellings in ASSEMBLY_ALIASES.items()
+                       for alias in spellings}
+
+
+def _read_assembly_name(sent: Any) -> tuple[Optional[str], list]:
+    """QT18: (pack assembly, []) for a pack name written with any case,
+    spaces or hyphens, as a plural or singular of a pack name, or as a listed
+    alias; (None, closest pack names) otherwise. Never guesses."""
+    if not isinstance(sent, str) or not sent.strip():
+        return None, []
+    if sent in PACK["assemblies"]:
+        return sent, []
+    key = re.sub(r"[\s\-]+", "_", sent.strip().lower()).strip("_")
+    candidates = [key, _ASSEMBLY_SPELLINGS.get(key)]
+    if key.endswith("s"):
+        candidates += [key[:-1], _ASSEMBLY_SPELLINGS.get(key[:-1])]
+    candidates.append(key + "s")
+    for candidate in candidates:
+        if candidate and candidate in PACK["assemblies"]:
+            return candidate, []
+    import difflib  # suggestion ranking only; never feeds a quantity
+    pool = sorted(set(PACK["assemblies"]) | set(_ASSEMBLY_SPELLINGS))
+    near = []
+    for match in difflib.get_close_matches(key, pool, n=6, cutoff=3 / 5):
+        name = _ASSEMBLY_SPELLINGS.get(match, match)
+        if name not in near:
+            near.append(name)
+    return None, near[:3]
+
+
+def _unknown_assembly_reason(sent: Any, near: list) -> str:
+    text = f"assembly not in pack {PACK['pack_version']}: {sent}"
+    if near:
+        text += "; closest pack assemblies: " + ", ".join(near)
+    return text + "; list_assemblies names every assembly"
 
 
 def _read_unit_sibling_names(dimensions: dict,
@@ -816,11 +877,13 @@ class QuantityTakeoffCore:
         }
 
     def get_assembly(self, assembly_type: str) -> dict:
-        definition = PACK["assemblies"].get(assembly_type)
+        read_as, near = _read_assembly_name(assembly_type)              # QT18
+        definition = PACK["assemblies"].get(read_as) if read_as else None
         if not definition:
             raise ValidationError(
-                f"assembly not in pack {PACK['pack_version']}: {assembly_type}",
+                _unknown_assembly_reason(assembly_type, near),
                 "assembly_type", assembly_type, "bundled assembly type")
+        assembly_type = read_as
         source_ids = set(definition.get("source_ids", []))
         materials = definition.get("materials") or [definition.get("material")]
         for material in materials:
@@ -1204,6 +1267,8 @@ class QuantityTakeoffCore:
                             if ctx.get("unit_system_basis") else {}),
                          **({"dimension_names_read": dict(ctx["dimension_names_read"])}
                             if ctx.get("dimension_names_read") else {}),
+                         **({"assembly_read": dict(ctx["assembly_read"])}
+                            if ctx.get("assembly_read") else {}),
                          "measurement_source": ctx["measurement_source"],
                          "conversions": deepcopy(ctx["conversions"])},
             "source_ids": sorted(all_sources),
@@ -1617,10 +1682,17 @@ class QuantityTakeoffCore:
         assembly = str(item.get("assembly", ""))
         if not assembly:
             raise IndeterminateError("missing required field: assembly", "assembly", None)
-        if assembly not in PACK["assemblies"]:
-            raise IndeterminateError(f"assembly not in pack {PACK['pack_version']}: {assembly}",
+        read_as, near = _read_assembly_name(item.get("assembly"))      # QT18
+        if read_as is None:
+            raise IndeterminateError(_unknown_assembly_reason(assembly, near),
                                      "assembly", assembly)
+        sent_assembly = assembly
+        if read_as != assembly:
+            item = {**item, "assembly": read_as}
+            assembly = read_as
         ctx = self._geometry_context(item, options)
+        if sent_assembly != assembly:
+            ctx["assembly_read"] = {"sent": sent_assembly, "read_as": assembly}
         item_id = str(item.get("id") or f"item-{index + 1:04d}")
         if assembly.startswith("concrete_"):
             return self._concrete(item, ctx, assembly, item_id)
